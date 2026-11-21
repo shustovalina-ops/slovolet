@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4fc">
+  <meta name="description" content="Словолёт: собери слово из кубиков, прочитай короткий текст и ответь на вопрос.">
+  <title>Словолёт · Тренажёр чтения</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script src="./lessons.js?v=4" defer></script>
+  <script src="./reading-content.js?v=4" defer></script>
+  <script src="./app.js?v=4" defer></script>
+  <script src="./reading.js?v=4" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><span>Словолёт</span></div>
+      <div class="top-actions">
+        <div class="stars" id="stars" aria-label="Звёзд собрано: 0"><span aria-hidden="true">★</span><strong id="star-count">0</strong></div>
+        <button id="open-adult" class="adult-trigger" type="button">Для взрослого</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1 id="page-title">Собери и прочитай</h1>
+      <div class="intro-actions">
+        <button id="play-guide" class="guide" type="button" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span><span id="guide-label">Как играть</span></button>
+        <button id="open-reading" class="reading-switch" type="button" aria-controls="reading-panel">Прочитай сам</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <section id="builder-panel" class="lesson" aria-label="Кубики">
+        <div class="lesson-top">
+          <span class="lesson-tag" id="lesson-tag"></span>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="meter" id="meter" role="progressbar" aria-label="Карточек выполнено" aria-valuemin="0"></div>
+
+        <div id="exercise">
+          <div id="board" class="board">
+            <div class="task" id="task">
+              <h2 id="instruction" tabindex="-1"></h2>
+              <div id="task-content" class="task-content"></div>
+            </div>
+            <div id="assembly" class="assembly"></div>
+          </div>
+          <div id="tray" class="tray"></div>
+          <div class="feedback" id="feedback" role="status"></div>
+          <div class="exercise-actions" id="exercise-actions"></div>
+        </div>
+      </section>
+      <section id="reading-panel" class="lesson reading" aria-label="Прочитай сам" hidden>
+        <div class="reading-top">
+          <div class="reading-modes" role="group" aria-label="Режим чтения">
+            <button type="button" data-reading="practice" aria-pressed="true">Один отрывок</button>
+            <button type="button" data-reading="sprint" aria-pressed="false">Спринт</button>
+          </div>
+          <span id="reading-counter" class="counter"></span>
+        </div>
+        <div id="reading-stage"></div>
+        <div id="reading-status" class="sr-only" role="status"></div>
+      </section>
+
+      <aside class="sidebar" aria-label="Маршрут полёта">
+        <div class="mission" aria-hidden="true">
+          <div class="mission-dotgrid" aria-hidden="true"></div>
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <img class="rocket" src="./assets/rocket.png" alt="" width="256" height="256">
+        </div>
+
+        <nav class="route" aria-labelledby="route-title">
+          <h2 id="route-title">Маршрут полёта</h2>
+          <div id="route-steps" class="route-steps"></div>
+          <button id="toggle-free" class="free-button" type="button"><span class="cube-icon" aria-hidden="true"></span><span>Свободная сборка</span></button>
+        </nav>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="adult-dialog" aria-labelledby="adult-title">
+    <div class="dialog-head">
+      <h2 id="adult-title">Для взрослого</h2>
+      <form method="dialog"><button class="close-button" type="submit" aria-label="Закрыть">×</button></form>
+    </div>
+    <p class="muted">Сборку проверяет игра. В заданиях на чтение ребёнок сравнивает своё произношение с образцом, а в совместном режиме ответ отмечаете вы.</p>
+    <label class="mode-control"><input id="adult-mode" type="checkbox"><span>Отмечать ответы вместе</span></label>
+    <h3>Чтение с опорой на кубики</h3>
+    <div id="adult-stats" class="adult-stats"></div>
+    <p class="report-note">Первый результат каждой карточки сохраняется в этом браузере. Самооценка ребёнка и отметка взрослого показаны отдельно.</p>
+    <div id="reading-adult-stats"></div>
+    <details class="lesson-sources">
+      <summary>Источники заданий</summary>
+      <p>В разделе «Твёрдо и мягко» следующая гласная подсказывает, как произнести согласную. Примеры «мама — лама», «мал — мял», «люк» и «горы — гири» взяты из пособия. Новые короткие фразы составлены для тренажёра.</p>
+      <ul>
+        <li><a href="https://psychlib.ru/mgppu/EPr-1997/EPR-3231.htm" target="_blank" rel="noreferrer">Д. Б. Эльконин, «Как научить детей читать»</a></li>
+        <li><a href="https://files.lbz.ru/authors/elkonin-davydov/3/met978-5-09-081287-0_1kl.pdf#page=55" target="_blank" rel="noreferrer">Е. В. Восторгова, пособие к букварю системы Эльконина — Давыдова, с. 55, 58–62</a></li>
+      </ul>
+    </details>
+  </dialog>
+  <audio id="sample" preload="none"></audio>
+  <audio id="reading-audio" preload="none"></audio>
+</body>
+</html>

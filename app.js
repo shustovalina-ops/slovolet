@@ -82,6 +82,7 @@
   function show(panel, title, inCourse = false) {
     if (panel !== 'builder') stopAudio();
     if (panel !== 'reading') window.slovoletReading?.stop();
+    if (panel !== 'course') window.slovoletCourse?.stopAudio();
     for (const name of ['builder', 'reading', 'course', 'crew']) $(`${name}-panel`).hidden = name !== panel;
     const training = panel === 'builder' && !inCourse;
     $('page-title').textContent = title;
@@ -367,7 +368,7 @@
           round.retried = true;
           round.wrong = JSON.stringify(round.parts);
           round.message = 'Пока не совпало. Замени кубик.';
-          course?.mistake(round);
+          remember();
           renderExercise();
         }
         break;
@@ -405,6 +406,7 @@
   $('open-reset').addEventListener('click', () => {
     stopAudio();
     window.slovoletReading?.stop();
+    window.slovoletCourse?.stopAudio();
     dialog.showModal();
   });
   $('confirm-reset').addEventListener('click', () => {

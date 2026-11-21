@@ -7,10 +7,19 @@
   const passages = window.slovoletReadingCards;
   const storageKey = 'slovolet.course.v1';
   const previous = load(storageKey);
-  const progress = { completed: previous.completed ?? 0, owned: previous.owned ?? [], run: previous.run ?? null, reward: previous.reward ?? null };
+  const owned = characters.filter(({ id }) => Array.isArray(previous.owned) && previous.owned.includes(id)).map(({ id }) => id);
+  const resumed = previous.run;
+  const progress = {
+    completed: previous.completed ?? 0,
+    owned,
+    run: resumed ? { number: resumed.number, cards: resumed.cards, index: resumed.index, round: resumed.round, attempt: resumed.attempt } : null,
+    reward: owned.includes(previous.reward?.id) ? { id: previous.reward.id, number: previous.reward.number } : null,
+    launched: Boolean(previous.launched && owned.length === characters.length),
+  };
   const coursePanel = document.getElementById('course-panel');
   const crewPanel = document.getElementById('crew-panel');
-  const plurals = new Intl.PluralRules('ru');
+  const audio = document.getElementById('launch-audio');
+  let playback = 0;
 
   function portrait(character) {
     const figure = element('div', `minifig head-${character.headgear} gear-${character.gear}`);
@@ -25,8 +34,23 @@
   }
 
   function store() { save(storageKey, progress); }
+  function crewComplete() { return progress.owned.length === characters.length; }
+
+  function rocket(className = 'course-rocket') {
+    const image = element('img', className);
+    image.src = window.slovoletOfflineImages?.rocket ?? './assets/rocket.png';
+    image.alt = '';
+    return image;
+  }
+
+  function mystery() {
+    const figure = element('div', 'crew-mystery', '?');
+    figure.setAttribute('aria-hidden', 'true');
+    return figure;
+  }
 
   function start() {
+    if (crewComplete()) return;
     const index = progress.completed;
     progress.reward = null;
     progress.run = {
@@ -34,7 +58,6 @@
       cards: window.slovoletCourseDeck(index),
       index: 0,
       round: null,
-      errors: 0,
       attempt: { id: passages[index % passages.length].id, phase: 'read', answer: null },
     };
     store();
@@ -48,11 +71,6 @@
     if (run.index === run.cards.length) {
       window.slovoletReading.open({
         attempt: run.attempt, total, update,
-        answer(correct) {
-          if (progress.run !== run) return;
-          if (!correct) run.errors += 1;
-          store();
-        },
         finish() { if (progress.run === run) finish(run); },
       });
     } else {
@@ -61,7 +79,6 @@
       window.slovoletBuilder.openCourse({
         ...run.cards[index], number: run.number, index, total, round: run.round,
         update(round) { if (active()) { run.round = round; store(); } },
-        mistake(round) { if (active()) { run.round = round; run.errors += 1; store(); } },
         next() {
           if (!active() || !run.round?.success) return;
           run.index += 1;
@@ -75,13 +92,9 @@
 
   function finish(run) {
     if (run.attempt.phase !== 'answered') return;
-    const tier = run.errors === 0 ? 'elite' : run.errors === 1 ? 'mechanic' : 'alien';
-    const group = characters.filter(({ group }) => group === tier);
-    const unseen = group.filter(({ id }) => !progress.owned.includes(id));
-    const pool = unseen.length ? unseen : group;
-    const character = pool[Math.floor(Math.random() * pool.length)];
-    if (!progress.owned.includes(character.id)) progress.owned.push(character.id);
-    progress.reward = { id: character.id, errors: run.errors, number: run.number };
+    const character = characters.find(({ id }) => !progress.owned.includes(id));
+    if (character) progress.owned.push(character.id);
+    progress.reward = character ? { id: character.id, number: run.number } : null;
     progress.completed += 1;
     progress.run = null;
     store();
@@ -91,25 +104,72 @@
   function open() {
     if (progress.run) { resume(); return; }
     const reward = progress.reward;
+    if (progress.launched || (crewComplete() && !reward)) { renderLaunch(); return; }
     show('course', reward ? `Урок ${reward.number} завершён` : `Урок ${progress.completed + 1}`);
     const card = element('div', reward ? 'course-card reward-card' : 'course-card');
     const controls = element('div', 'reading-controls');
     if (reward) {
       const character = characters.find(({ id }) => id === reward.id);
       if (character) card.append(portrait(character), element('h2', '', character.name), element('p', 'crew-tier', labels[character.group]));
-      const word = { one: 'ошибка', few: 'ошибки', many: 'ошибок' }[plurals.select(reward.errors)] ?? 'ошибок';
-      card.append(element('p', 'course-result', `${reward.errors} ${word}`));
-      controls.append(action('Следующий урок', 'next-course'), action('Команда', 'crew', 'secondary'));
+      card.append(element('p', 'course-result', `${progress.owned.length} из ${characters.length} в команде`));
+      controls.append(crewComplete() ? action('Запустить ракету', 'launch') : action('Следующий урок', 'next-course'), action('Команда', 'crew', 'secondary'));
     } else {
-      const image = element('img', 'course-rocket');
-      image.src = window.slovoletOfflineImages?.rocket ?? './assets/rocket.png';
-      image.alt = '';
-      card.append(image, element('h2', '', 'От слогов до текста'), element('p', 'course-result', `${window.slovoletCourseDeck(progress.completed).length + 1} заданий`));
+      card.append(rocket(), element('h2', '', 'От слогов до текста'), element('p', 'course-result', `${window.slovoletCourseDeck(progress.completed).length + 1} заданий`));
       controls.append(action('Начать урок', 'next-course'));
     }
     card.append(controls);
     coursePanel.replaceChildren(card);
     controls.querySelector('button').focus();
+  }
+
+  function renderLaunch() {
+    stopAudio();
+    show('course', progress.launched ? 'Космическое путешествие' : 'Команда собрана!');
+    const card = element('div', 'course-card launch-card');
+    card.append(rocket('course-rocket launch-rocket'));
+    const controls = element('div', 'reading-controls');
+    if (progress.launched) {
+      card.append(element('p', 'launch-message', window.slovoletFarewell));
+      const status = element('p', 'course-result');
+      status.id = 'launch-status';
+      status.setAttribute('role', 'status');
+      status.hidden = true;
+      card.append(status);
+      controls.append(action('Послушать ещё раз', 'farewell', 'primary', 'sound'));
+    } else {
+      controls.append(action('Запустить ракету', 'launch'));
+    }
+    controls.append(action('Команда', 'crew', 'secondary'));
+    card.append(controls);
+    coursePanel.replaceChildren(card);
+    controls.querySelector('button').focus();
+  }
+
+  function stopAudio() {
+    playback += 1;
+    audio.pause();
+  }
+
+  async function playFarewell() {
+    stopAudio();
+    const attempt = playback;
+    const status = document.getElementById('launch-status');
+    if (status) status.hidden = true;
+    audio.src = window.slovoletOfflineAudio?.['course-farewell'] ?? './assets/silero/course-farewell.mp3';
+    try { await audio.play(); } catch {
+      if (attempt === playback && status) {
+        status.textContent = 'Не удалось включить озвучку.';
+        status.hidden = false;
+      }
+    }
+  }
+
+  function launch() {
+    if (!crewComplete()) return;
+    progress.launched = true;
+    store();
+    renderLaunch();
+    playFarewell();
   }
 
   function openCrew() {
@@ -128,12 +188,21 @@
         const unlocked = progress.owned.includes(character.id);
         const card = element('li', `crew-card${unlocked ? ' unlocked' : ''}`);
         card.dataset.character = character.id;
-        card.append(portrait(character), element('strong', '', character.name), element('span', 'sr-only', unlocked ? 'В команде' : 'Пока не в команде'));
+        if (unlocked) card.append(portrait(character), element('strong', '', character.name));
+        else card.append(mystery(), element('span', 'sr-only', 'Закрытый персонаж'));
         grid.append(card);
       });
       section.append(header, grid);
       crewPanel.append(section);
     }
+    const finale = element('section', 'crew-group crew-finale');
+    finale.append(element('h2', '', 'Ракета'));
+    if (crewComplete()) {
+      finale.append(rocket('crew-rocket'), action(progress.launched ? 'Напутствие' : 'Запустить ракету', 'crew-rocket', 'secondary'));
+    } else {
+      finale.append(mystery(), element('p', 'course-result', 'Откроется после сбора всей команды.'));
+    }
+    crewPanel.append(finale);
     const heading = crewPanel.querySelector('h2');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
@@ -143,6 +212,13 @@
     const command = event.target.closest('button')?.dataset.action;
     if (command === 'next-course') start();
     else if (command === 'crew') openCrew();
+    else if (command === 'launch') launch();
+    else if (command === 'farewell') playFarewell();
   });
-  window.slovoletCourse = { open, openCrew };
+  crewPanel.addEventListener('click', (event) => {
+    if (event.target.closest('button')?.dataset.action !== 'crew-rocket') return;
+    if (progress.launched) renderLaunch();
+    else launch();
+  });
+  window.slovoletCourse = { open, openCrew, stopAudio };
 })();

@@ -15,33 +15,10 @@
   const stage = document.getElementById('reading-stage');
   const status = document.getElementById('reading-status');
   const audio = document.getElementById('reading-audio');
-  const vowels = /[аеёиоуыэюя]/i;
-  const sonority = (letter) => letter === 'й' ? 3 : /[лмнр]/.test(letter) ? 2 : 1;
-  const syllableExceptions = {
-    дождя: [3], долго: [3], держала: [3, 5], нашёл: [2], нашла: [2],
-    сказка: [3], солнце: [4], вернулась: [3, 5], маленькая: [2, 6, 8],
-  };
+  const vowels = /[аеёиоуыэюя]/gi;
+  const longerPrepositions = new Set(['после', 'перед', 'через']);
   let exam = null;
   let audioVersion = 0;
-
-  function syllables(word) {
-    const lower = word.toLowerCase();
-    const known = syllableExceptions[lower];
-    const centers = [...lower.matchAll(/[аеёиоуыэюя]/g)].map(({ index }) => index);
-    if (centers.length < 2) return [word];
-    const breaks = known ?? centers.slice(1).map((next, index) => {
-      const left = centers[index] + 1;
-      const consonants = [];
-      for (let i = left; i < next; i += 1) {
-        if (lower[i] !== 'ь' && lower[i] !== 'ъ') consonants.push(i);
-      }
-      for (let i = consonants.length - 2; i >= 0; i -= 1) {
-        if (sonority(lower[consonants[i]]) > sonority(lower[consonants[i + 1]])) return consonants[i + 1];
-      }
-      return left;
-    });
-    return [0, ...breaks].map((left, index) => word.slice(left, breaks[index] ?? word.length));
-  }
 
   function renderBlocks(text) {
     const passage = element('p', 'reading-passage');
@@ -51,14 +28,15 @@
     rail.setAttribute('aria-hidden', 'true');
     for (const token of text.split(/\s+/)) {
       const wrap = element('span', 'reading-word');
-      const match = token.match(/^([а-яё]+)(.*)$/i);
+      const match = token.match(/^([а-яё]+(?:-[а-яё]+)*)(.*)$/i);
       if (!match) {
         wrap.textContent = token;
       } else {
         const [, word, punctuation] = match;
-        for (const chunk of syllables(word)) {
-          wrap.append(element('span', `reading-brick${vowels.test(chunk) ? '' : ' short'}`, chunk));
-        }
+        const brick = element('span', 'reading-brick', word);
+        const syllables = word.match(vowels)?.length ?? 0;
+        brick.dataset.syllables = longerPrepositions.has(word.toLowerCase()) ? 1 : Math.max(1, Math.min(4, syllables));
+        wrap.append(brick);
         if (punctuation) wrap.append(element('span', 'reading-punctuation', punctuation));
       }
       rail.append(wrap);
@@ -182,7 +160,7 @@
         attempt.answer = Number(pressed.dataset.answer);
         attempt.phase = 'answered';
         const correct = attempt.answer === card.correct;
-        if (exam) exam.answer(correct);
+        if (exam) exam.update();
         else {
           progress.practiceResults[card.id] ??= correct;
           save(storageKey, progress);

@@ -123,6 +123,62 @@ window.slovoletContent = {
   ],
 };
 
+(() => {
+  const { templates, lessons } = window.slovoletContent;
+  const [syllables, shortWords, phrases, position] = lessons;
+  const wordBanks = [
+    ['ли-са', 'ко-са', 'ко-за'], ['мо-ре', 'го-ре', 'мо-да'], ['ва-за', 'ба-за', 'ва-та'],
+    ['но-га', 'по-ра', 'но-ра'], ['гру-ша', 'кры-ша', 'гру-да'],
+    ['мо-ло-ко', 'мо-ло-ток', 'ко-ло-кол'], ['ма-ли-на', 'ка-ли-на', 'ма-ши-на', 'ка-би-на'],
+    ['бе-рё-за', 'бе-се-да', 'за-ба-ва'], ['по-ми-дор', 'по-пу-гай', 'са-мо-лёт'],
+    ['со-ба-ка', 'со-ро-ка', 'во-ро-на', 'ко-ро-ва'],
+    ['че-ре-па-ха', 'па-у-ти-на'], ['ве-ло-си-пед', 'ку-ку-ру-за'], ['а-пель-си-ны', 'ба-ла-лай-ка'],
+    ['у-че-ни-ца', 'пе-ре-ме-на'], ['му-ра-вей-ник', 'пи-а-ни-но'],
+  ];
+  const names = ['Первый слог', 'Второй слог', 'Третий слог', 'Четвёртый слог'];
+  const newWords = wordBanks.flatMap((words, number) => {
+    const parts = words.map((word) => word.split('-'));
+    const template = `word-bank-${number + 1}`;
+    templates[template] = {
+      join: '',
+      groups: parts[0].map((_, index) => ({ name: names[index], tiles: [...new Set(parts.map((word) => word[index]))] })),
+    };
+    return parts.map((answer, index) => ({ id: `build-word-${number + 1}-${index + 1}`, type: 'copy', template, answer }));
+  });
+  const phraseCards = phrases.cards.filter((card) => card.template === 'phrase');
+  // Keep the original route cards in place for learners returning mid-stage.
+  phrases.cards.push(...newWords);
+  const hearing = {
+    id: 'hearing', name: 'Распознавание на слух', icon: '♫', template: 'syllable', cards: [],
+  };
+  const listenCard = (id, template, answer, group) => ({ id, type: 'listen', template, answer, group });
+  const syllableAnswers = [['р', 'а'], ['м', 'о'], ['с', 'у'], ['н', 'о'], ['л', 'ы']];
+  hearing.cards.push(...syllableAnswers.map((answer, i) => listenCard(`hearing-syllable-${i + 1}`, 'syllable', answer, 'Слоги')));
+  ['ко-за', 'но-га', 'ма-ли-на', 'мо-ло-ко', 'со-ба-ка'].forEach((word, index) => {
+    const template = newWords.find((card) => card.answer.join('-') === word).template;
+    hearing.cards.push(listenCard(`hearing-word-${index + 1}`, template, word.split('-'), 'Слова'));
+  });
+  const phraseAnswers = [
+    ['Мама', 'несёт', 'сумку'], ['Папа', 'моет', 'раму'], ['Рома', 'видит', 'горы'],
+    ['Мила', 'взяла', 'куклу'], ['Мама', 'моет', 'рыбу'],
+  ];
+  hearing.cards.push(...phraseAnswers.map((answer, index) => listenCard(`hearing-phrase-${index + 1}`, 'phrase', answer, 'Фразы')));
+  lessons.splice(0, lessons.length, syllables, position, shortWords, phrases, hearing);
+
+  window.slovoletCourseDeck = (index) => {
+    const choose = (stage, cards, turn = index) => ({ stage: stage.id, card: cards[turn % cards.length].id });
+    const longWords = [2, 3, 4].map((length) => newWords.filter((card) => card.answer.length === length));
+    return [
+      choose(syllables, syllables.cards.filter((card) => card.type === 'copy')),
+      choose(position, position.cards.filter((card) => card.type === 'change')),
+      choose(shortWords, shortWords.cards.filter((card) => card.type === 'copy' || card.type === 'change')),
+      choose(phrases, longWords[index % 3], Math.floor(index / 3)),
+      choose(phrases, phraseCards.filter((card) => card.type === 'copy' || card.type === 'listen')),
+      ...['Слоги', 'Слова', 'Фразы'].map((group) => choose(hearing, hearing.cards.filter((card) => card.group === group))),
+    ];
+  };
+})();
+
 window.slovoletAudioId = (name, parts) => {
   const { groups } = window.slovoletContent.templates[name];
   return `${name}-${groups.map((group, index) => parts[index] == null ? 'x' : group.tiles.indexOf(parts[index])).join('-')}`;

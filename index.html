@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f4fc">
-  <meta name="description" content="Словолёт: собери слово из кубиков, прочитай короткий текст и ответь на вопрос.">
+  <meta name="description" content="Словолёт: собери слова на слух, прочитай текст по слогам и собери команду полёта.">
   <title>Словолёт · Тренажёр чтения</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./style.css?v=4">
-  <script src="./lessons.js?v=4" defer></script>
-  <script src="./reading-content.js?v=4" defer></script>
-  <script src="./app.js?v=4" defer></script>
-  <script src="./reading.js?v=4" defer></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script src="./lessons.js?v=5" defer></script>
+  <script src="./reading-content.js?v=5" defer></script>
+  <script src="./characters.js?v=5" defer></script>
+  <script src="./app.js?v=5" defer></script>
+  <script src="./reading.js?v=5" defer></script>
+  <script src="./course.js?v=5" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,7 +21,8 @@
       <div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><span>Словолёт</span></div>
       <div class="top-actions">
         <div class="stars" id="stars" aria-label="Звёзд собрано: 0"><span aria-hidden="true">★</span><strong id="star-count">0</strong></div>
-        <button id="open-adult" class="adult-trigger" type="button">Для взрослого</button>
+        <button id="open-crew" class="top-action" type="button">Команда</button>
+        <button id="open-reset" class="top-action" type="button" aria-label="Сбросить прогресс">Сброс</button>
       </div>
     </div>
   </header>
@@ -30,6 +33,8 @@
       <div class="intro-actions">
         <button id="play-guide" class="guide" type="button" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span><span id="guide-label">Как играть</span></button>
         <button id="open-reading" class="reading-switch" type="button" aria-controls="reading-panel">Прочитай сам</button>
+        <button id="open-course" class="reading-switch course-trigger" type="button">Урок</button>
+        <button id="open-builder" class="reading-switch" type="button" hidden>К кубикам</button>
       </div>
     </div>
 
@@ -56,15 +61,13 @@
       </section>
       <section id="reading-panel" class="lesson reading" aria-label="Прочитай сам" hidden>
         <div class="reading-top">
-          <div class="reading-modes" role="group" aria-label="Режим чтения">
-            <button type="button" data-reading="practice" aria-pressed="true">Один отрывок</button>
-            <button type="button" data-reading="sprint" aria-pressed="false">Спринт</button>
-          </div>
           <span id="reading-counter" class="counter"></span>
         </div>
         <div id="reading-stage"></div>
         <div id="reading-status" class="sr-only" role="status"></div>
       </section>
+      <section id="course-panel" class="lesson course" aria-label="Урок" hidden></section>
+      <section id="crew-panel" class="lesson crew" aria-label="Команда полёта" hidden></section>
 
       <aside class="sidebar" aria-label="Маршрут полёта">
         <div class="mission" aria-hidden="true">
@@ -77,31 +80,18 @@
         <nav class="route" aria-labelledby="route-title">
           <h2 id="route-title">Маршрут полёта</h2>
           <div id="route-steps" class="route-steps"></div>
-          <button id="toggle-free" class="free-button" type="button"><span class="cube-icon" aria-hidden="true"></span><span>Свободная сборка</span></button>
         </nav>
       </aside>
     </div>
   </main>
 
-  <dialog id="adult-dialog" aria-labelledby="adult-title">
-    <div class="dialog-head">
-      <h2 id="adult-title">Для взрослого</h2>
-      <form method="dialog"><button class="close-button" type="submit" aria-label="Закрыть">×</button></form>
-    </div>
-    <p class="muted">Сборку проверяет игра. В заданиях на чтение ребёнок сравнивает своё произношение с образцом, а в совместном режиме ответ отмечаете вы.</p>
-    <label class="mode-control"><input id="adult-mode" type="checkbox"><span>Отмечать ответы вместе</span></label>
-    <h3>Чтение с опорой на кубики</h3>
-    <div id="adult-stats" class="adult-stats"></div>
-    <p class="report-note">Первый результат каждой карточки сохраняется в этом браузере. Самооценка ребёнка и отметка взрослого показаны отдельно.</p>
-    <div id="reading-adult-stats"></div>
-    <details class="lesson-sources">
-      <summary>Источники заданий</summary>
-      <p>В разделе «Твёрдо и мягко» следующая гласная подсказывает, как произнести согласную. Примеры «мама — лама», «мал — мял», «люк» и «горы — гири» взяты из пособия. Новые короткие фразы составлены для тренажёра.</p>
-      <ul>
-        <li><a href="https://psychlib.ru/mgppu/EPr-1997/EPR-3231.htm" target="_blank" rel="noreferrer">Д. Б. Эльконин, «Как научить детей читать»</a></li>
-        <li><a href="https://files.lbz.ru/authors/elkonin-davydov/3/met978-5-09-081287-0_1kl.pdf#page=55" target="_blank" rel="noreferrer">Е. В. Восторгова, пособие к букварю системы Эльконина — Давыдова, с. 55, 58–62</a></li>
-      </ul>
-    </details>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <div class="dialog-head"><h2 id="reset-title">Сбросить прогресс?</h2></div>
+    <p class="muted">На этом устройстве будут удалены звёзды, уроки и собранная команда.</p>
+    <form method="dialog" class="reading-controls">
+      <button class="action secondary" type="submit" value="cancel" autofocus>Отмена</button>
+      <button id="confirm-reset" class="action danger" type="button">Сбросить прогресс</button>
+    </form>
   </dialog>
   <audio id="sample" preload="none"></audio>
   <audio id="reading-audio" preload="none"></audio>

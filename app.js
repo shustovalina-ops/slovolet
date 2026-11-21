@@ -1,482 +1,418 @@
 'use strict';
 
-const { templates, lessons } = window.slovoletContent;
-const audioId = window.slovoletAudioId;
-const spokenText = window.slovoletSpokenText;
-const canSpeak = window.slovoletCanSpeak;
-const storageKey = 'slovolet.progress.v2';
-const $ = (id) => document.getElementById(id);
-const taskContent = $('task-content');
-const assembly = $('assembly');
-const tray = $('tray');
-const feedback = $('feedback');
-const actions = $('exercise-actions');
-const instruction = $('instruction');
-const adultDialog = $('adult-dialog');
-const sample = $('sample');
+(() => {
+  const { templates, lessons } = window.slovoletContent;
+  const { slovoletAudioId: audioId, slovoletSpokenText: spokenText, slovoletCanSpeak: canSpeak } = window;
+  const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+  const storageKey = 'slovolet.progress.v2';
+  const $ = (id) => document.getElementById(id);
+  const taskContent = $('task-content');
+  const assembly = $('assembly');
+  const tray = $('tray');
+  const feedback = $('feedback');
+  const actions = $('exercise-actions');
+  const instruction = $('instruction');
+  const sample = $('sample');
 
-const legacy = loadProgress('slovolet.progress.v1');
-const saved = loadProgress(storageKey);
-const state = {
-  lesson: lessons[saved.lesson] ? saved.lesson : 0,
-  positions: saved.positions ?? {},
-  results: saved.results ?? {},
-  adult: saved.adult ?? Boolean(legacy.adult),
-};
-const legacyStars = Object.keys(legacy.results ?? {}).length;
-let round = newRound();
-let freeRound = null;
-let freeTemplate = '';
-let playing = '';
-let audioEpoch = 0;
-
-function loadProgress(key) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? {}; } catch { return {}; }
-}
-
-function saveProgress() {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {
-    // The current session is usable when permanent storage is blocked.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? {}; } catch { return {}; }
   }
-}
 
-function lessonPosition(lesson) { return state.positions[lesson.id] ?? 0; }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Play is still available for this visit. */ }
+  }
 
-function currentCard() {
-  const lesson = lessons[state.lesson];
-  return lesson.cards[lessonPosition(lesson)];
-}
-
-function templateName() {
-  return freeTemplate || currentCard()?.template || lessons[state.lesson].template;
-}
-
-function newRound(template) {
-  const card = template ? null : currentCard();
-  const key = template || card?.template || lessons[state.lesson].template;
-  const start = card?.type === 'read' ? card.answer : card?.start;
-  return {
-    parts: start ? [...start] : templates[key].groups.map(() => null),
-    message: '', success: false, retried: false, heard: false, manual: false, last: -1,
+  const legacy = load('slovolet.progress.v1');
+  const saved = load(storageKey);
+  const previousOrder = ['syllables', 'words', 'phrases', 'position'];
+  const storedStage = saved.stage ?? previousOrder[saved.lesson];
+  const state = {
+    stage: byId.has(storedStage) ? storedStage : 'syllables',
+    positions: saved.positions ?? {},
+    results: saved.results ?? {},
   };
-}
+  const legacyStars = Object.keys(legacy.results ?? {}).length;
+  let course = null;
+  let round = newRound();
+  let playing = '';
+  let audioEpoch = 0;
 
-function activeRound() { return freeRound ?? round; }
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function button(text, kind, style = '', icon) {
-  const node = element('button', style);
-  node.type = 'button';
-  node.dataset.action = kind;
-  node.dataset.focus = kind;
-  if (icon) {
-    const glyph = element('span', `${icon}-icon`);
-    glyph.setAttribute('aria-hidden', 'true');
-    node.append(glyph);
+  function lessonPosition(lesson) { return state.positions[lesson.id] ?? 0; }
+  function currentLesson() { return course ? byId.get(course.stage) : byId.get(state.stage); }
+  function currentCard() {
+    const lesson = currentLesson();
+    return course ? lesson.cards.find((card) => card.id === course.card) : lesson.cards[lessonPosition(lesson)];
   }
-  if (text) node.append(document.createTextNode(text));
-  return node;
-}
+  function templateName() { return currentCard()?.template ?? currentLesson().template; }
 
-function action(text, kind, style = 'primary', icon) {
-  return button(text, kind, `action ${style}`, icon);
-}
+  function newRound() {
+    const card = currentCard();
+    const start = card?.type === 'read' ? card.answer : card?.start;
+    return {
+      parts: start ? [...start] : templates[templateName()].groups.map(() => null),
+      message: '', success: false, retried: false, heard: false, last: -1, wrong: '',
+    };
+  }
 
-function renderProgress() {
-  const active = lessons[state.lesson];
-  const index = lessonPosition(active);
-  const total = legacyStars + Object.keys(state.results).length;
-  $('star-count').textContent = total;
-  $('stars').setAttribute('aria-label', `Звёзд собрано: ${total}`);
-  $('lesson-tag').textContent = freeRound ? 'Свободная сборка' : active.name;
-  $('counter').textContent = freeRound ? '' : `${Math.min(index + 1, active.cards.length)} из ${active.cards.length}`;
-  const meter = $('meter');
-  meter.hidden = Boolean(freeRound);
-  meter.setAttribute('aria-valuenow', active.cards.filter((card) => state.results[card.id]).length);
-  meter.setAttribute('aria-valuemax', active.cards.length);
-  meter.replaceChildren(...active.cards.map((card, number) => {
-    const segment = element('span');
-    segment.classList.toggle('is-complete', Boolean(state.results[card.id]));
-    segment.classList.toggle('is-current', index === number);
-    return segment;
-  }));
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
 
-  $('route-steps').replaceChildren(...lessons.map((lesson, number) => {
-    const done = lesson.cards.filter((card) => state.results[card.id]).length;
-    const routeButton = button('', 'lesson', 'route-step');
-    routeButton.dataset.index = number;
-    if (!freeRound && state.lesson === number) routeButton.setAttribute('aria-current', 'step');
-    const icon = element('span', 'route-token', lesson.icon);
-    icon.setAttribute('aria-hidden', 'true');
-    const name = element('span');
-    name.append(element('strong', '', lesson.name), element('small', '', `${done} из ${lesson.cards.length} карточек`));
-    const complete = done === lesson.cards.length;
-    const marker = element('span', complete ? 'route-indicator is-done' : 'route-indicator', complete ? '✓' : state.lesson === number && !freeRound ? '●' : '');
-    marker.setAttribute('aria-hidden', 'true');
-    routeButton.append(icon, name, marker);
-    return routeButton;
-  }));
-  $('toggle-free').lastElementChild.textContent = freeRound ? 'Вернуться к маршруту' : 'Свободная сборка';
-}
-
-const freeLabels = { syllable: 'Слоги', closed: 'Короткие слова', open: 'Два слога', phrase: 'Фразы', 'soft-syllable': 'Твёрдые и мягкие слоги', 'soft-word': 'Твёрдые и мягкие слова' };
-
-function targetText(card, key) {
-  const word = spokenText(key, card.answer);
-  return key === 'phrase' ? `${word}.` : word;
-}
-
-function renderTask(card, key, type) {
-  taskContent.replaceChildren();
-  instruction.classList.toggle('sr-only', type === 'copy');
-  if (type === 'free') {
-    instruction.textContent = 'Собери что хочешь';
-    const selector = element('div', 'free-selector');
-    selector.setAttribute('aria-label', 'Длина сборки');
-    for (const [id, label] of Object.entries(freeLabels)) {
-      const choice = button(label, 'free-template');
-      choice.dataset.template = id;
-      choice.dataset.focus = `template-${id}`;
-      choice.setAttribute('aria-pressed', String(key === id));
-      selector.append(choice);
+  function button(text, kind, style = '', icon) {
+    const node = element('button', style);
+    node.type = 'button';
+    node.dataset.action = kind;
+    node.dataset.focus = kind;
+    if (icon) {
+      const glyph = element('span', `${icon}-icon`);
+      glyph.setAttribute('aria-hidden', 'true');
+      node.append(glyph);
     }
-    taskContent.append(selector);
-  } else if (type === 'listen') {
-    instruction.textContent = 'Собери на слух';
-    const replay = action(playing === 'target' ? 'Слушаем…' : 'Послушать задание', 'target', 'secondary', 'sound');
-    replay.setAttribute('aria-pressed', String(playing === 'target'));
-    taskContent.append(replay);
-  } else if (type === 'read') {
-    instruction.textContent = 'Прочитай вслух';
-    taskContent.append(element('p', 'task-note', 'Затем нажми на динамик и сравни с образцом.'));
-  } else {
-    instruction.textContent = card.title ?? (type === 'change' ? 'Поменяй один кубик' : 'Карточка с образцом');
-    taskContent.append(element('p', `read-text${key === 'phrase' ? ' is-phrase' : ''}`, targetText(card, key)));
+    if (text) node.append(document.createTextNode(text));
+    return node;
   }
-}
 
-function makeBrick(value, group, kind, last = false) {
-  const style = `brick${last ? ' is-last' : ''}`;
-  const tile = kind ? button(value, kind, style) : element('span', style, value);
-  tile.dataset.group = group;
-  if (kind) {
-    tile.dataset.value = value;
-    tile.dataset.focus = `${kind}-${group}-${value}`;
-    tile.setAttribute('aria-label', kind === 'remove' ? `Убрать кубик «${value}»` : `Кубик «${value}»`);
+  function action(text, kind, style = 'primary', icon) {
+    return button(text, kind, `action ${style}`, icon);
   }
-  return tile;
-}
 
-function renderAssembly(key, type, current) {
-  const three = templates[key].groups.length === 3;
-  assembly.className = `assembly${type === 'read' ? ' is-read' : ''}${three ? ' has-three' : ''}`;
-  const slots = element('div', `slots${key === 'phrase' ? ' is-phrase' : ''}`);
-  slots.setAttribute('role', 'group');
-  slots.setAttribute('aria-label', type === 'read' ? 'Собранная карточка' : 'Твоя сборка');
-  current.parts.forEach((part, index) => {
-    if (part) {
-      const kind = type === 'read' || current.success ? null : 'remove';
-      slots.append(makeBrick(part, index, kind, kind && current.last === index));
+  function show(panel, title, inCourse = false) {
+    if (panel !== 'builder') stopAudio();
+    if (panel !== 'reading') window.slovoletReading?.stop();
+    for (const name of ['builder', 'reading', 'course', 'crew']) $(`${name}-panel`).hidden = name !== panel;
+    const training = panel === 'builder' && !inCourse;
+    $('page-title').textContent = title;
+    $('open-builder').hidden = training;
+    $('play-guide').hidden = !training;
+    $('open-reading').setAttribute('aria-expanded', String(panel === 'reading'));
+    $('open-course').setAttribute('aria-expanded', String(inCourse || panel === 'course'));
+    $('open-crew').setAttribute('aria-expanded', String(panel === 'crew'));
+    document.querySelector('.shell').classList.toggle('is-reading', !training);
+    window.scrollTo(0, 0);
+  }
+
+  window.slovoletUI = { element, button, action, show, load, save };
+
+  function renderProgress() {
+    const active = currentLesson();
+    const card = currentCard();
+    const maximum = course?.total ?? active.cards.length;
+    const index = course?.index ?? lessonPosition(active);
+    const done = course ? index + Number(round.success) : active.cards.filter((item) => state.results[item.id]).length;
+    const total = legacyStars + Object.keys(state.results).length;
+    $('star-count').textContent = total;
+    $('stars').setAttribute('aria-label', `Звёзд собрано: ${total}`);
+    $('lesson-tag').textContent = card?.group ? `${active.name} · ${card.group}` : active.name;
+    $('counter').textContent = `${Math.min(index + 1, maximum)} из ${maximum}`;
+    const meter = $('meter');
+    meter.setAttribute('aria-valuenow', done);
+    meter.setAttribute('aria-valuemax', maximum);
+    meter.replaceChildren(...Array.from({ length: maximum }, (_, number) => {
+      const segment = element('span');
+      segment.classList.toggle('is-complete', course ? number < done : Boolean(state.results[active.cards[number].id]));
+      segment.classList.toggle('is-current', index === number);
+      return segment;
+    }));
+
+    $('route-steps').replaceChildren(...lessons.map((lesson) => {
+      const completed = lesson.cards.filter((item) => state.results[item.id]).length;
+      const routeButton = button('', 'lesson', 'route-step');
+      routeButton.dataset.stage = lesson.id;
+      const selected = state.stage === lesson.id;
+      if (selected) routeButton.setAttribute('aria-current', 'step');
+      const icon = element('span', 'route-token', lesson.icon);
+      icon.setAttribute('aria-hidden', 'true');
+      const label = element('span');
+      label.append(element('strong', '', lesson.name), element('small', '', `${completed} из ${lesson.cards.length} карточек`));
+      const complete = completed === lesson.cards.length;
+      const marker = element('span', complete ? 'route-indicator is-done' : 'route-indicator', complete ? '✓' : selected ? '●' : '');
+      marker.setAttribute('aria-hidden', 'true');
+      routeButton.append(icon, label, marker);
+      return routeButton;
+    }));
+  }
+
+  function renderTask(card, key, phrase) {
+    taskContent.replaceChildren();
+    instruction.classList.toggle('sr-only', card.type === 'copy');
+    if (card.type === 'listen') {
+      instruction.textContent = 'Собери на слух';
+      const replay = action(playing === 'target' ? 'Слушаем…' : 'Послушать задание', 'target', 'secondary', 'sound');
+      replay.setAttribute('aria-pressed', String(playing === 'target'));
+      taskContent.append(replay);
+    } else if (card.type === 'read') {
+      instruction.textContent = 'Прочитай вслух';
+      taskContent.append(element('p', 'task-note', 'Послушай и сравни с образцом.'));
     } else {
-      const slot = element('span', 'slot', '+');
-      slot.setAttribute('aria-label', `Пустое место. ${templates[key].groups[index].name}`);
-      slots.append(slot);
+      instruction.textContent = card.title ?? (card.type === 'change' ? 'Поменяй один кубик' : 'Карточка с образцом');
+      const text = spokenText(key, card.answer);
+      taskContent.append(element('p', `read-text${phrase ? ' is-phrase' : ''}`, phrase ? `${text}.` : text));
     }
-  });
-  const ear = button('', 'assembly', 'ear', 'sound');
-  ear.setAttribute('aria-label', 'Послушать сборку');
-  ear.title = 'Послушать сборку';
-  ear.setAttribute('aria-pressed', String(playing === 'assembly'));
-  ear.disabled = !canSpeak(key, current.parts);
-  assembly.replaceChildren(slots, ear);
-}
+  }
 
-function availableTiles(group, card, index) {
-  if (freeRound) return group.tiles;
-  if (card.choices) return card.choices[index];
-  const answer = card.answer[index];
-  const rotation = (lessonPosition(lessons[state.lesson]) + index) % group.tiles.length;
-  const rotated = [...group.tiles.slice(rotation), ...group.tiles.slice(0, rotation)];
-  const options = rotated.filter((value) => value !== answer).slice(0, 2);
-  options.splice((rotation + 1) % 3, 0, answer);
-  return options;
-}
-
-function renderTray(key, card, type, current) {
-  tray.replaceChildren();
-  if (type === 'read') return;
-  const groups = element('div', `tray-grid${key === 'phrase' ? ' is-phrase' : ''}${templates[key].groups.length === 3 ? ' has-three' : ''}`);
-  for (const [index, group] of templates[key].groups.entries()) {
-    const field = element('fieldset', 'tile-set');
-    field.append(element('legend', '', group.name));
-    const tiles = element('div', 'tiles');
-    for (const value of availableTiles(group, card, index)) {
-      const tile = makeBrick(value, index, 'place');
-      tile.disabled = current.success;
-      tile.setAttribute('aria-pressed', String(current.parts[index] === value));
-      tiles.append(tile);
+  function makeBrick(value, group, kind, last = false) {
+    const style = `brick${last ? ' is-last' : ''}`;
+    const tile = kind ? button(value, kind, style) : element('span', style, value);
+    tile.dataset.group = group;
+    if (kind) {
+      tile.dataset.value = value;
+      tile.dataset.focus = `${kind}-${group}-${value}`;
+      tile.setAttribute('aria-label', kind === 'remove' ? `Убрать кубик «${value}»` : `Кубик «${value}»`);
     }
-    field.append(tiles);
-    groups.append(field);
-  }
-  tray.append(groups);
-}
-
-function readControls(current) {
-  if (state.adult && (current.manual || current.heard)) {
-    return [action('Самостоятельно', 'independent'), action('Сам исправился', 'corrected', 'secondary'), action('С подсказкой', 'assisted', 'tertiary')];
-  }
-  if (state.adult) return [action('Отметить чтение', 'manual', 'secondary')];
-  if (current.heard || current.manual) {
-    return [action('Получилось!', 'independent'), action('Попробую ещё раз', 'retry', 'secondary')];
-  }
-  return [];
-}
-
-function renderExercise(focus) {
-  const card = currentCard();
-  const key = templateName();
-  const current = activeRound();
-  const type = freeRound ? 'free' : card?.type;
-  if (!type) {
-    renderComplete();
-    return;
-  }
-  renderTask(card, key, type);
-  renderAssembly(key, type, current);
-  renderTray(key, card, type, current);
-
-  let options = [];
-  if (current.success) options = [action('Дальше', 'next')];
-  else if (type === 'read') options = readControls(current);
-  else if (type === 'free') {
-    const clear = action('Очистить сборку', 'clear', 'secondary');
-    clear.disabled = !current.parts.some(Boolean);
-    options = [clear];
-  } else {
-    const check = action('Проверить', 'check');
-    check.disabled = !current.parts.every(Boolean);
-    options = [check];
-  }
-  const readFeedback = current.heard ? (state.adult ? 'Как ребёнок прочитал?' : 'Совпало с образцом?') : '';
-  const incomplete = current.parts.some(Boolean) && !canSpeak(key, current.parts);
-  feedback.textContent = current.message || (incomplete ? 'Соедини согласную и гласную, чтобы услышать слог.' : readFeedback);
-  feedback.classList.toggle('status-good', current.success);
-  actions.replaceChildren(...options);
-  if (focus) $('exercise').querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
-}
-
-function renderComplete() {
-  instruction.classList.remove('sr-only');
-  instruction.textContent = 'Участок маршрута пройден!';
-  const star = element('span', 'success-art', '★');
-  star.setAttribute('aria-hidden', 'true');
-  taskContent.replaceChildren(star);
-  assembly.className = 'assembly is-empty';
-  assembly.replaceChildren();
-  tray.replaceChildren();
-  feedback.classList.remove('status-good');
-  const allDone = lessons.every((lesson) => lesson.cards.every((card) => state.results[card.id]));
-  feedback.textContent = allDone ? 'Созвездие собрано!' : 'Можно продолжить полёт по маршруту.';
-  const last = state.lesson === lessons.length - 1;
-  const options = [action('Прочитай сам', 'open-reading', last ? 'primary' : 'secondary'), action('Пройти ещё раз', 'replay', 'tertiary')];
-  if (!last) options.unshift(action('Следующий участок', 'next-lesson'));
-  actions.replaceChildren(...options);
-}
-
-function render() { renderProgress(); renderExercise(); }
-
-function stopAudio() {
-  audioEpoch += 1;
-  playing = '';
-  sample.onended = null;
-  sample.onerror = null;
-  sample.pause();
-  $('play-guide').setAttribute('aria-pressed', 'false');
-  $('guide-label').textContent = 'Как играть';
-}
-
-async function playClip(id, origin) {
-  const same = playing === origin;
-  stopAudio();
-  if (same) { renderExercise(origin); return; }
-  const current = activeRound();
-  const ticket = audioEpoch;
-  playing = origin;
-  if (origin === 'guide') {
-    $('play-guide').setAttribute('aria-pressed', 'true');
-    $('guide-label').textContent = 'Остановить';
-  }
-  if (!current.success) current.message = '';
-  renderExercise(origin);
-
-  function finish(failed) {
-    if (ticket !== audioEpoch) return;
-    stopAudio();
-    const reading = !freeRound && currentCard()?.type === 'read' && origin === 'assembly';
-    if (reading) { current.heard = !failed; current.manual = failed; }
-    if (failed) current.message = 'Не удалось включить звук. Попробуй ещё раз.';
-    const focus = document.activeElement?.dataset.focus;
-    renderExercise(reading && focus === 'assembly' ? 'independent' : focus);
+    return tile;
   }
 
-  sample.onended = () => finish(false);
-  sample.onerror = () => finish(true);
-  sample.src = window.slovoletOfflineAudio?.[id] ?? `./assets/silero/${id}.mp3`;
-  try { await sample.play(); } catch { finish(true); }
-}
-
-function openLesson(index, replay = false) {
-  window.slovoletReading?.close();
-  stopAudio();
-  state.lesson = index;
-  freeRound = null;
-  freeTemplate = '';
-  if (replay) state.positions[lessons[index].id] = 0;
-  round = newRound();
-  saveProgress();
-  render();
-  instruction.focus();
-}
-
-function award(result, source) {
-  const card = currentCard();
-  if (!state.results[card.id]) {
-    state.results[card.id] = { result, source };
-    saveProgress();
-    renderProgress();
-    const stars = $('stars');
-    stars.classList.remove('bump');
-    requestAnimationFrame(() => requestAnimationFrame(() => stars.classList.add('bump')));
-  }
-  round.success = true;
-  round.message = card.title === 'Поменяй гласную'
-    ? 'Получилось! Послушай, как теперь звучит первая согласная.'
-    : source === 'build' ? 'Получилось!' : 'Чтение отмечено.';
-  renderExercise('next');
-}
-
-function modifyPart(group, value, focus) {
-  const current = activeRound();
-  stopAudio();
-  current.parts[group] = value;
-  current.last = value ? group : -1;
-  current.message = '';
-  renderExercise(focus);
-}
-
-$('exercise').addEventListener('click', (event) => {
-  const pressed = event.target.closest('button');
-  if (!pressed) return;
-  const current = activeRound();
-  const key = templateName();
-  switch (pressed.dataset.action) {
-    case 'target': playClip(audioId(key, currentCard().answer), 'target'); break;
-    case 'assembly': playClip(audioId(key, current.parts), 'assembly'); break;
-    case 'place': modifyPart(Number(pressed.dataset.group), pressed.dataset.value, pressed.dataset.focus); break;
-    case 'remove': modifyPart(Number(pressed.dataset.group), null, `place-${pressed.dataset.group}-${pressed.dataset.value}`); break;
-    case 'check':
-      stopAudio();
-      if (current.parts.every((part, index) => part === currentCard().answer[index])) award(current.retried ? 'corrected' : 'independent', 'build');
-      else {
-        current.retried = true;
-        current.message = 'Пока не совпало. Попробуй заменить кубик.';
-        renderExercise('check');
+  function renderAssembly(key, type, phrase) {
+    const many = round.parts.length >= 3;
+    assembly.className = `assembly${type === 'read' ? ' is-read' : ''}${many ? ' has-three' : ''}`;
+    const slots = element('div', `slots${phrase ? ' is-phrase' : ''}`);
+    slots.setAttribute('role', 'group');
+    slots.setAttribute('aria-label', type === 'read' ? 'Собранная карточка' : 'Твоя сборка');
+    round.parts.forEach((part, index) => {
+      if (part) {
+        const kind = type === 'read' || round.success ? null : 'remove';
+        slots.append(makeBrick(part, index, kind, kind && round.last === index));
+      } else {
+        const slot = element('span', 'slot', '+');
+        slot.setAttribute('aria-label', `Пустое место. ${templates[key].groups[index].name}`);
+        slots.append(slot);
       }
-      break;
-    case 'retry':
-      stopAudio();
-      current.heard = false;
-      current.manual = false;
-      current.retried = true;
-      current.message = 'Прочитай ещё раз и сравни с образцом.';
-      renderExercise('assembly');
-      break;
-    case 'manual': current.manual = true; current.message = 'Как ребёнок прочитал?'; renderExercise('independent'); break;
-    case 'independent':
-    case 'corrected':
-    case 'assisted': {
-      stopAudio();
-      const mark = pressed.dataset.action === 'independent' && current.retried ? 'corrected' : pressed.dataset.action;
-      award(mark, state.adult ? 'adult' : 'self');
-      break;
+    });
+    const ear = button('', 'assembly', 'ear', 'sound');
+    ear.setAttribute('aria-label', 'Послушать сборку');
+    ear.title = 'Послушать сборку';
+    ear.setAttribute('aria-pressed', String(playing === 'assembly'));
+    ear.disabled = !canSpeak(key, round.parts);
+    assembly.replaceChildren(slots, ear);
+  }
+
+  function availableTiles(group, card, index) {
+    if (card.choices) return card.choices[index];
+    const answer = card.answer[index];
+    const rotation = ((course?.index ?? lessonPosition(currentLesson())) + index) % group.tiles.length;
+    const rotated = [...group.tiles.slice(rotation), ...group.tiles.slice(0, rotation)];
+    const options = rotated.filter((value) => value !== answer).slice(0, 2);
+    options.splice((rotation + 1) % 3, 0, answer);
+    return options;
+  }
+
+  function renderTray(key, card, phrase) {
+    tray.replaceChildren();
+    if (card.type === 'read') return;
+    const groups = element('div', `tray-grid${phrase ? ' is-phrase' : ''}${round.parts.length >= 3 ? ' has-three' : ''}`);
+    templates[key].groups.forEach((group, index) => {
+      const field = element('fieldset', 'tile-set');
+      field.append(element('legend', '', group.name));
+      const tiles = element('div', 'tiles');
+      for (const value of availableTiles(group, card, index)) {
+        const tile = makeBrick(value, index, 'place');
+        tile.disabled = round.success;
+        tile.setAttribute('aria-pressed', String(round.parts[index] === value));
+        tiles.append(tile);
+      }
+      field.append(tiles);
+      groups.append(field);
+    });
+    tray.append(groups);
+  }
+
+  function renderExercise(focus) {
+    const card = currentCard();
+    const key = templateName();
+    if (!card) {
+      renderComplete();
+      return;
     }
-    case 'next':
-      state.positions[lessons[state.lesson].id] = lessonPosition(lessons[state.lesson]) + 1;
-      openLesson(state.lesson);
-      break;
-    case 'replay': openLesson(state.lesson, true); break;
-    case 'next-lesson': openLesson(state.lesson + 1); break;
-    case 'open-reading': window.slovoletReading?.open(); break;
-    case 'clear':
-    case 'free-template':
+    const phrase = templates[key].join === ' ';
+    renderTask(card, key, phrase);
+    renderAssembly(key, card.type, phrase);
+    renderTray(key, card, phrase);
+    let options = [];
+    if (round.success) options = [action('Дальше', 'next')];
+    else if (card.type === 'read') {
+      if (round.heard) options = [action('Получилось!', 'independent'), action('Попробую ещё раз', 'retry', 'secondary')];
+    } else {
+      const check = action('Проверить', 'check');
+      check.disabled = !round.parts.every(Boolean) || JSON.stringify(round.parts) === round.wrong;
+      options = [check];
+    }
+    const incomplete = round.parts.some(Boolean) && !canSpeak(key, round.parts);
+    const prompt = card.type === 'read' && round.heard ? 'Совпало с образцом?' : '';
+    feedback.textContent = round.message || (incomplete ? 'Соедини буквы, чтобы услышать слог.' : prompt);
+    feedback.classList.toggle('status-good', round.success);
+    actions.replaceChildren(...options);
+    if (focus) $('exercise').querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
+  }
+
+  function renderComplete() {
+    instruction.classList.remove('sr-only');
+    instruction.textContent = 'Этап пройден!';
+    taskContent.replaceChildren(element('span', 'success-art', '★'));
+    assembly.className = 'assembly is-empty';
+    assembly.replaceChildren();
+    tray.replaceChildren();
+    feedback.classList.remove('status-good');
+    feedback.textContent = '';
+    const next = lessons[lessons.indexOf(currentLesson()) + 1];
+    const options = [action('Урок', 'course', next ? 'secondary' : 'primary'), action('Повторить', 'replay', 'tertiary')];
+    if (next) options.unshift(action('Следующий этап', 'next-lesson'));
+    actions.replaceChildren(...options);
+  }
+
+  function render() { renderProgress(); renderExercise(); }
+  function remember() { course?.update(round); }
+
+  function stopAudio() {
+    audioEpoch += 1;
+    playing = '';
+    sample.onended = null;
+    sample.onerror = null;
+    sample.pause();
+    $('play-guide').setAttribute('aria-pressed', 'false');
+    $('guide-label').textContent = 'Как играть';
+  }
+
+  async function playClip(id, origin) {
+    const same = playing === origin;
+    stopAudio();
+    if (same) { renderExercise(origin); return; }
+    const ticket = audioEpoch;
+    playing = origin;
+    if (origin === 'guide') {
+      $('play-guide').setAttribute('aria-pressed', 'true');
+      $('guide-label').textContent = 'Остановить';
+    }
+    if (!round.success) round.message = '';
+    renderExercise(origin);
+    const finish = (failed) => {
+      if (ticket !== audioEpoch) return;
       stopAudio();
-      freeTemplate = pressed.dataset.template ?? freeTemplate;
-      freeRound = newRound(freeTemplate);
-      renderExercise(pressed.dataset.focus);
-      break;
+      const read = currentCard()?.type === 'read' && origin === 'assembly';
+      if (read) round.heard = true;
+      if (failed) round.message = 'Не удалось включить звук. Попробуй ещё раз.';
+      remember();
+      const focus = document.activeElement?.dataset.focus;
+      renderExercise(read && focus === 'assembly' ? 'independent' : focus);
+    };
+    sample.onended = () => finish(false);
+    sample.onerror = () => finish(true);
+    sample.src = window.slovoletOfflineAudio?.[id] ?? `./assets/silero/${id}.mp3`;
+    try { await sample.play(); } catch { finish(true); }
   }
-});
 
-$('route-steps').addEventListener('click', (event) => {
-  const pressed = event.target.closest('[data-index]');
-  if (pressed) openLesson(Number(pressed.dataset.index));
-});
-
-$('toggle-free').addEventListener('click', () => {
-  window.slovoletReading?.close();
-  stopAudio();
-  if (freeRound) {
-    freeRound = null;
-    freeTemplate = '';
-  } else {
-    freeTemplate = templateName();
-    freeRound = newRound(freeTemplate);
+  function openLesson(id = state.stage, replay = false) {
+    stopAudio();
+    course = null;
+    state.stage = id;
+    if (replay) state.positions[id] = 0;
+    round = newRound();
+    save(storageKey, state);
+    show('builder', 'Собери и прочитай');
+    render();
+    instruction.focus();
   }
-  render();
-  instruction.focus();
-});
 
-$('play-guide').addEventListener('click', () => playClip('guide', 'guide'));
+  function openCourse(context) {
+    stopAudio();
+    course = context;
+    round = context.round ?? newRound();
+    show('builder', `Урок ${context.number}`, true);
+    render();
+    instruction.focus();
+  }
 
-function renderAdultStats() {
-  const checks = lessons.flatMap((lesson) => lesson.cards).filter((card) => card.check);
-  const results = checks.map((card) => state.results[card.id]).filter(Boolean);
-  const rows = [['Отметка взрослого', 'adult'], ['Самооценка ребёнка', 'self']].map(([label, source]) => {
-    const marks = results.filter((mark) => mark.source === source);
-    const count = (result) => marks.filter((mark) => mark.result === result).length;
-    const row = element('div', 'stat');
-    row.append(element('strong', '', label), element('span', '', `${count('independent')} самостоятельно из ${marks.length}`));
-    if (marks.length) row.append(element('small', '', `После повтора: ${count('corrected')} · С подсказкой: ${count('assisted')}`));
-    return row;
+  window.slovoletBuilder = { openCourse, openLesson };
+
+  function award(result) {
+    const card = currentCard();
+    if (!state.results[card.id]) {
+      state.results[card.id] = { result, source: card.type === 'read' ? 'self' : 'build' };
+      save(storageKey, state);
+      const stars = $('stars');
+      stars.classList.remove('bump');
+      requestAnimationFrame(() => requestAnimationFrame(() => stars.classList.add('bump')));
+    }
+    round.success = true;
+    round.message = card.title === 'Поменяй гласную' ? 'Послушай, как теперь звучит первая согласная.' : 'Получилось!';
+    remember();
+    renderProgress();
+    renderExercise('next');
+  }
+
+  function modifyPart(group, value, focus) {
+    stopAudio();
+    round.parts[group] = value;
+    round.last = value ? group : -1;
+    round.message = '';
+    remember();
+    renderExercise(focus);
+  }
+
+  $('exercise').addEventListener('click', (event) => {
+    const pressed = event.target.closest('button');
+    if (!pressed || pressed.disabled) return;
+    const key = templateName();
+    switch (pressed.dataset.action) {
+      case 'target': playClip(audioId(key, currentCard().answer), 'target'); break;
+      case 'assembly': playClip(audioId(key, round.parts), 'assembly'); break;
+      case 'place': modifyPart(Number(pressed.dataset.group), pressed.dataset.value, pressed.dataset.focus); break;
+      case 'remove': modifyPart(Number(pressed.dataset.group), null, `place-${pressed.dataset.group}-${pressed.dataset.value}`); break;
+      case 'check':
+        stopAudio();
+        if (round.parts.every((part, index) => part === currentCard().answer[index])) award(round.retried ? 'corrected' : 'independent');
+        else {
+          round.retried = true;
+          round.wrong = JSON.stringify(round.parts);
+          round.message = 'Пока не совпало. Замени кубик.';
+          course?.mistake(round);
+          renderExercise();
+        }
+        break;
+      case 'retry':
+        stopAudio();
+        round.heard = false;
+        round.retried = true;
+        round.message = 'Прочитай ещё раз.';
+        renderExercise('assembly');
+        break;
+      case 'independent': stopAudio(); award(round.retried ? 'corrected' : 'independent'); break;
+      case 'next':
+        if (course) course.next();
+        else {
+          state.positions[state.stage] = lessonPosition(currentLesson()) + 1;
+          openLesson();
+        }
+        break;
+      case 'replay': openLesson(state.stage, true); break;
+      case 'next-lesson': openLesson(lessons[lessons.indexOf(currentLesson()) + 1].id); break;
+      case 'course': window.slovoletCourse.open(); break;
+    }
   });
-  const built = Object.values(state.results).filter((mark) => mark.source === 'build');
-  const buildRow = element('div', 'stat');
-  buildRow.append(element('strong', '', 'Сборки'), element('span', '', `${built.filter((mark) => mark.result === 'independent').length} с первого раза из ${built.length}`));
-  $('adult-stats').replaceChildren(...rows, buildRow);
-  if (legacyStars) $('adult-stats').append(element('p', 'report-history', `Звёзды первой версии сохранены: ${legacyStars}.`));
-}
 
-$('open-adult').addEventListener('click', () => {
-  stopAudio();
-  renderExercise();
-  $('adult-mode').checked = state.adult;
-  renderAdultStats();
-  adultDialog.showModal();
-});
+  $('route-steps').addEventListener('click', (event) => {
+    const pressed = event.target.closest('[data-stage]');
+    if (pressed) openLesson(pressed.dataset.stage);
+  });
+  $('open-builder').addEventListener('click', () => openLesson());
+  $('open-reading').addEventListener('click', () => window.slovoletReading.open());
+  $('open-course').addEventListener('click', () => window.slovoletCourse.open());
+  $('open-crew').addEventListener('click', () => window.slovoletCourse.openCrew());
+  $('play-guide').addEventListener('click', () => playClip('guide', 'guide'));
+  const dialog = $('reset-dialog');
+  $('open-reset').addEventListener('click', () => {
+    stopAudio();
+    window.slovoletReading?.stop();
+    dialog.showModal();
+  });
+  $('confirm-reset').addEventListener('click', () => {
+    try {
+      for (const key of ['slovolet.progress.v1', storageKey, 'slovolet.reading.v1', 'slovolet.course.v1']) localStorage.removeItem(key);
+    } catch { /* Storage can be unavailable. */ }
+    location.reload();
+  });
 
-$('adult-mode').addEventListener('change', (event) => {
-  state.adult = event.target.checked;
-  saveProgress();
-  renderExercise();
-});
-
-document.addEventListener('slovolet:reading-open', stopAudio);
-
-render();
+  render();
+})();

@@ -184,8 +184,11 @@ window.slovoletContent = {
   hearing.cards.push(...phraseAnswers.map((answer, index) => listenCard(`hearing-phrase-${index + 1}`, 'phrase', answer, 'Фразы')));
   lessons.splice(0, lessons.length, syllables, position, shortWords, phrases, hearing);
 
-  window.slovoletCourseDeck = (index) => {
-    const choose = (stage, cards, turn = index) => ({ stage: stage.id, card: cards[turn % cards.length].id });
+  window.slovoletCourseDeck = (index, random = false) => {
+    const choose = (stage, cards, turn = index) => ({
+      stage: stage.id,
+      card: cards[random ? Math.floor(Math.random() * cards.length) : turn % cards.length].id,
+    });
     const longWords = [2, 3, 4].map((length) => newWords.filter((card) => card.answer.length === length));
     return [
       choose(syllables, syllables.cards.filter((card) => card.type === 'copy')),

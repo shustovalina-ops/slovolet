@@ -17,6 +17,7 @@
     run: resumed ? { number: resumed.number, cards: resumed.cards, index: resumed.index, round: resumed.round, attempt: resumed.attempt } : null,
     reward: owned.includes(previous.reward?.id) ? { id: previous.reward.id, number: previous.reward.number } : null,
     launched: Boolean(previous.launched && owned.length === characters.length),
+    lastPassage: previous.lastPassage ?? null,
   };
   const coursePanel = document.getElementById('course-panel');
   const crewPanel = document.getElementById('crew-panel');
@@ -54,13 +55,17 @@
 
   function start() {
     const index = progress.completed;
+    const repeat = crewComplete();
+    const lastPassage = progress.lastPassage ?? passages[(index + passages.length - 1) % passages.length].id;
+    const candidates = passages.filter(({ id }) => id !== lastPassage);
+    const passage = repeat ? candidates[Math.floor(Math.random() * candidates.length)] : passages[index % passages.length];
     progress.reward = null;
     progress.run = {
       number: index + 1,
-      cards: window.slovoletCourseDeck(index),
+      cards: window.slovoletCourseDeck(index, repeat),
       index: 0,
       round: null,
-      attempt: { id: passages[index % passages.length].id, phase: 'read', answer: null },
+      attempt: { id: passage.id, phase: 'read', answer: null },
     };
     store();
     resume();
@@ -98,6 +103,7 @@
     if (character) progress.owned.push(character.id);
     progress.reward = character ? { id: character.id, number: run.number } : null;
     progress.completed += 1;
+    progress.lastPassage = run.attempt.id;
     progress.run = null;
     store();
     open();
@@ -183,13 +189,13 @@
     shopSection.id = 'star-shop';
     const shopHeader = element('div', 'crew-heading');
     shopHeader.append(element('h2', '', 'Звёздный отряд'), element('span', 'counter', `${purchased} из ${bonus.length}`));
-    shopSection.append(shopHeader, element('p', 'shop-balance', `Твои звёзды: ${wallet.balance()} / ${wallet.maximum} ★`));
+    shopSection.append(shopHeader, element('p', 'shop-balance', `Твои звёзды: ${wallet.balance().toLocaleString('ru-RU')} ★`));
     const shopGrid = element('ul', 'crew-grid shop-grid');
     for (const character of bonus) {
       const unlocked = wallet.owns(character.id);
       const card = element('li', `crew-card shop-card${unlocked ? ' unlocked' : ''}`);
       card.dataset.character = character.id;
-      card.append(portrait(character), element('strong', '', character.name));
+      card.append(unlocked ? portrait(character) : mystery(), element('strong', '', character.name));
       if (unlocked) card.append(element('span', 'shop-owned', '✓ В команде'));
       else {
         const purchase = action(`${character.price} ★`, 'buy-character', 'primary');

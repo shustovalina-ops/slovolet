@@ -239,6 +239,7 @@ dialog::backdrop { background: #25173e78; }
 .shop-balance { color: #80580a; font-weight: 750; margin-bottom: 12px; }
 .shop-grid .crew-card { --portrait-size: 82px; background: #fffdf6; border-color: #edd9a7; }
 .shop-grid .crew-card.unlocked { background: #fff0c6; border-color: #e8ba5e; }
+.shop-card .crew-mystery { background: linear-gradient(150deg, #51486a, #30283f); border: 1px solid #665b7f; color: #ffe4a3; box-shadow: inset 0 0 14px #1b152c40; }
 .shop-card strong { display: grid; place-items: center; min-height: 2.44em; }
 .shop-card .action { width: 100%; min-height: 35px; padding: 5px; font-size: .9rem; margin-top: auto; }
 .shop-card .action.primary { min-width: 0; flex: 0 1 auto; }

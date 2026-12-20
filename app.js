@@ -30,6 +30,7 @@
     positions: saved.positions ?? {},
     results: saved.results ?? {},
     cycles: saved.cycles ?? {},
+    orders: saved.orders ?? {},
   };
   const wallet = window.slovoletStars;
   let course = null;
@@ -39,9 +40,38 @@
 
   function lessonPosition(lesson) { return state.positions[lesson.id] ?? 0; }
   function currentLesson() { return course ? byId.get(course.stage) : byId.get(state.stage); }
+  function practiceCards(lesson) {
+    const order = state.orders[lesson.id];
+    if (!Array.isArray(order)) return lesson.cards;
+    const byCard = new Map(lesson.cards.map((card) => [card.id, card]));
+    const ordered = [];
+    for (const id of order) {
+      if (byCard.has(id)) {
+        ordered.push(byCard.get(id));
+        byCard.delete(id);
+      }
+    }
+    return [...ordered, ...byCard.values()];
+  }
+
+  function shufflePractice(lesson) {
+    const previous = practiceCards(lesson).map((card) => card.id);
+    const shuffled = [...previous];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    // A replay should start with a different card, even if the shuffle happened to keep the first one.
+    if (shuffled.length > 1 && shuffled[0] === previous[0]) {
+      const j = 1 + Math.floor(Math.random() * (shuffled.length - 1));
+      [shuffled[0], shuffled[j]] = [shuffled[j], shuffled[0]];
+    }
+    state.orders[lesson.id] = shuffled;
+  }
+
   function currentCard() {
     const lesson = currentLesson();
-    return course ? lesson.cards.find((card) => card.id === course.card) : lesson.cards[lessonPosition(lesson)];
+    return course ? lesson.cards.find((card) => card.id === course.card) : practiceCards(lesson)[lessonPosition(lesson)];
   }
   function templateName() { return currentCard()?.template ?? currentLesson().template; }
 
@@ -309,6 +339,7 @@
     course = null;
     state.stage = id;
     if (replay) {
+      shufflePractice(byId.get(id));
       state.positions[id] = 0;
       state.cycles[id] = (state.cycles[id] ?? 0) + 1;
     }

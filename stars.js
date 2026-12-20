@@ -2,13 +2,12 @@
 
 (() => {
   const key = 'slovolet.stars.v1';
-  const maximum = 1000;
   const rewards = { syllables: 1, position: 2, words: 2, phrases: 3, hearing: 4 };
   function read(name) {
     try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
   }
-  const initial = Math.min(maximum, ['slovolet.progress.v1', 'slovolet.progress.v2']
-    .reduce((sum, name) => sum + Object.keys(read(name)?.results ?? {}).length, 0));
+  const initial = ['slovolet.progress.v1', 'slovolet.progress.v2']
+    .reduce((sum, name) => sum + Object.keys(read(name)?.results ?? {}).length, 0);
   const oldResults = read('slovolet.progress.v2')?.results ?? {};
   const claimed = {};
   for (const stage of window.slovoletContent.lessons) {
@@ -26,20 +25,19 @@
   }
   function render() {
     const amount = current().balance;
-    document.getElementById('star-count').textContent = `${amount} / ${maximum}`;
-    document.getElementById('stars').setAttribute('aria-label', `Обмен звёзд. ${amount} из ${maximum} звёзд`);
+    document.getElementById('star-count').textContent = amount.toLocaleString('ru-RU');
+    document.getElementById('stars').setAttribute('aria-label', `Обмен звёзд. Звёзд: ${amount}`);
   }
   function earn(token, points) {
     const wallet = current();
     if (wallet.claimed[token]) return 0;
-    const awarded = Math.min(maximum - wallet.balance, points);
-    wallet.balance += awarded;
+    wallet.balance += points;
     wallet.claimed[token] = true;
     save(wallet);
     const stars = document.getElementById('stars');
     stars.classList.remove('bump');
     requestAnimationFrame(() => requestAnimationFrame(() => stars.classList.add('bump')));
-    return awarded;
+    return points;
   }
   function buy(id) {
     const character = window.slovoletBonusCharacters.find((item) => item.id === id);
@@ -51,7 +49,7 @@
     return true;
   }
   window.slovoletStars = {
-    key, rewards, maximum, render, earn, buy,
+    key, rewards, render, earn, buy,
     balance: () => current().balance,
     owns: (id) => current().owned.includes(id),
     readingReward: (level) => [5, 7, 10][level - 1],

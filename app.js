@@ -116,10 +116,12 @@
     for (const name of ['builder', 'reading', 'course', 'crew']) $(`${name}-panel`).hidden = name !== panel;
     const training = panel === 'builder' && !inCourse;
     $('page-title').textContent = title;
-    $('open-builder').hidden = training;
-    $('play-guide').hidden = !training;
-    $('open-reading').setAttribute('aria-expanded', String(panel === 'reading'));
-    $('open-course').setAttribute('aria-expanded', String(inCourse || panel === 'course'));
+    const activeSection = inCourse || panel === 'course' ? 'open-course'
+      : training ? 'open-builder' : panel === 'reading' ? 'open-reading' : null;
+    for (const id of ['open-builder', 'open-course', 'open-reading']) {
+      if (id === activeSection) $(id).setAttribute('aria-current', 'page');
+      else $(id).removeAttribute('aria-current');
+    }
     $('open-crew').setAttribute('aria-expanded', String(panel === 'crew'));
     document.querySelector('.shell').classList.toggle('is-reading', !training);
     window.scrollTo(0, 0);
@@ -307,20 +309,32 @@
   }
 
   async function playClip(id, origin) {
+    const guide = origin === 'guide';
+    const builderVisible = !$('builder-panel').hidden;
     const same = playing === origin;
     stopAudio();
-    if (same) { renderExercise(origin); return; }
+    if (same) {
+      if (builderVisible) renderExercise(guide ? undefined : origin);
+      return;
+    }
     const ticket = audioEpoch;
     playing = origin;
-    if (origin === 'guide') {
+    if (guide) {
+      window.slovoletReading?.stop();
+      window.slovoletCourse?.stopAudio();
       $('play-guide').setAttribute('aria-pressed', 'true');
       $('guide-label').textContent = 'Остановить';
     }
-    if (!round.success) round.message = '';
-    renderExercise(origin);
+    if (!guide && !round.success) round.message = '';
+    if (builderVisible) renderExercise(guide ? undefined : origin);
     const finish = (failed) => {
       if (ticket !== audioEpoch) return;
       stopAudio();
+      if (guide) {
+        if (failed) $('guide-label').textContent = 'Нет звука';
+        if (builderVisible) renderExercise();
+        return;
+      }
       const read = currentCard()?.type === 'read' && origin === 'assembly';
       if (read) round.heard = true;
       if (failed) round.message = 'Не удалось включить звук. Попробуй ещё раз.';
@@ -359,7 +373,7 @@
     instruction.focus();
   }
 
-  window.slovoletBuilder = { openCourse, openLesson };
+  window.slovoletBuilder = { openCourse, openLesson, stopAudio };
 
   function award(result) {
     const card = currentCard();
@@ -434,9 +448,15 @@
     const pressed = event.target.closest('[data-stage]');
     if (pressed) openLesson(pressed.dataset.stage);
   });
-  $('open-builder').addEventListener('click', () => openLesson());
-  $('open-reading').addEventListener('click', () => window.slovoletReading.open());
-  $('open-course').addEventListener('click', () => window.slovoletCourse.open());
+  $('open-builder').addEventListener('click', () => {
+    if (!$('open-builder').hasAttribute('aria-current')) openLesson();
+  });
+  $('open-reading').addEventListener('click', () => {
+    if (!$('open-reading').hasAttribute('aria-current')) window.slovoletReading.open();
+  });
+  $('open-course').addEventListener('click', () => {
+    if (!$('open-course').hasAttribute('aria-current')) window.slovoletCourse.open();
+  });
   $('open-crew').addEventListener('click', () => window.slovoletCourse.openCrew());
   $('stars').addEventListener('click', () => window.slovoletCourse.openCrew(true));
   $('play-guide').addEventListener('click', () => playClip('guide', 'guide'));

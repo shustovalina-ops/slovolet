@@ -135,6 +135,7 @@
   }
 
   async function playQuestion(card) {
+    window.slovoletBuilder.stopAudio();
     stop();
     const version = audioVersion;
     stage.querySelector('[data-action="replay-question"]')?.setAttribute('aria-pressed', 'true');

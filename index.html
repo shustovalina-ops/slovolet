@@ -7,20 +7,21 @@
   <meta name="description" content="Словолёт: собери слова на слух, прочитай текст по слогам и собери команду полёта.">
   <title>Словолёт · Тренажёр чтения</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
   <script src="./lessons.js?v=8" defer></script>
   <script src="./reading-content.js?v=7" defer></script>
   <script src="./characters.js?v=7" defer></script>
   <script src="./stars.js?v=8" defer></script>
-  <script src="./app.js?v=8" defer></script>
-  <script src="./reading.js?v=7" defer></script>
-  <script src="./course.js?v=8" defer></script>
+  <script src="./app.js?v=9" defer></script>
+  <script src="./reading.js?v=9" defer></script>
+  <script src="./course.js?v=9" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><span>Словолёт</span></div>
       <div class="top-actions">
+        <button id="play-guide" class="guide" type="button" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span><span id="guide-label">Как играть</span></button>
         <button class="stars" id="stars" type="button" aria-label="Обмен звёзд" title="Обменять звёзды на персонажей"><span aria-hidden="true">★</span><strong id="star-count">0</strong></button>
         <button id="open-crew" class="top-action" type="button">Команда</button>
         <button id="open-reset" class="top-action" type="button" aria-label="Сбросить прогресс">Сброс</button>
@@ -31,12 +32,11 @@
   <main class="shell">
     <div class="intro">
       <h1 id="page-title">Собери и прочитай</h1>
-      <div class="intro-actions">
-        <button id="play-guide" class="guide" type="button" aria-pressed="false"><span class="sound-icon" aria-hidden="true"></span><span id="guide-label">Как играть</span></button>
+      <nav class="intro-actions" aria-label="Разделы тренажёра">
+        <button id="open-builder" class="reading-switch" type="button" aria-controls="builder-panel" aria-current="page">Задания</button>
+        <button id="open-course" class="reading-switch" type="button" aria-controls="course-panel builder-panel reading-panel">Урок</button>
         <button id="open-reading" class="reading-switch" type="button" aria-controls="reading-panel">Прочитай сам</button>
-        <button id="open-course" class="reading-switch course-trigger" type="button">Урок</button>
-        <button id="open-builder" class="reading-switch" type="button" hidden>К кубикам</button>
-      </div>
+      </nav>
     </div>
 
     <div class="layout">

@@ -35,6 +35,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .top-actions { display: flex; align-items: center; gap: 12px; }
 .stars { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 63px; padding: 8px 11px; border: 1px solid #ffe6aa; border-radius: 14px; background: #fff6db; color: #634312; }
+.top-actions .stars { min-height: 42px; white-space: nowrap; }
 .stars > span { font-size: 1.25rem; line-height: 1; color: #a46106; }
 .stars.bump { animation: bump .32s ease-out; }
 .top-action { min-height: 42px; padding: 8px 14px; color: #54466c; border: 1px solid #e9e1f3; border-radius: 12px; background: #fff; font-size: .875rem; font-weight: 700; }
@@ -44,12 +45,12 @@ h1, h2, h3, p { margin: 0; }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 28px; }
 .intro h1 { font-size: clamp(2.1rem, 4.1vw, 3.13rem); font-weight: 800; letter-spacing: -.052em; line-height: 1.08; }
 .intro-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
-.guide { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; flex-shrink: 0; padding: 7px 11px; border: 0; border-radius: 10px; background: transparent; color: #5839a2; font-size: .92rem; font-weight: 700; }
+.guide { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; flex-shrink: 0; padding: 7px 11px; border: 0; border-radius: 10px; background: transparent; color: #5839a2; font-size: .92rem; font-weight: 700; white-space: nowrap; }
 .guide:hover, .guide[aria-pressed='true'] { background: #ebe2fa; }
-.reading-switch { min-height: 42px; padding: 8px 13px; border: 1px solid #dfd1f7; border-radius: 11px; background: #fff; color: #5635a3; font-weight: 750; }
+.reading-switch { min-height: 42px; padding: 8px 13px; border: 1px solid #dfd1f7; border-radius: 11px; background: #fff; color: #5635a3; font-weight: 750; white-space: nowrap; }
 .reading-switch:hover { background: #eee5fd; }
-.course-trigger { background: var(--primary); color: white; border-color: var(--primary); }
-.course-trigger:hover { background: var(--primary-dark); }
+.reading-switch[aria-current='page'] { background: var(--primary); color: white; border-color: var(--primary); }
+.reading-switch[aria-current='page']:hover { background: var(--primary-dark); }
 .layout { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(285px, 1fr); gap: 24px; align-items: start; }
 .lesson, .route { background: #fff; border: 1px solid var(--line); border-radius: 25px; box-shadow: 0 5px 20px #3525610a; }
 .lesson { min-height: 519px; padding: 25px 29px 29px; }
@@ -329,20 +330,23 @@ dialog::backdrop { background: #25173e78; }
   .top-inner, .shell { width: calc(100% - 30px); }
   .top-inner { height: 63px; }
   .shell { padding-block: 25px 30px; }
-  .intro { margin-bottom: 19px; }
+  .intro { margin-bottom: 19px; flex-wrap: wrap; }
   .layout { grid-template-columns: minmax(0, 1fr); }
   .lesson { min-height: 0; padding: 17px 16px 20px; border-radius: 21px; }
   .board { padding: 12px 11px 10px; }
   .slots { --tile-width: 62px; --tile-height: 57px; }
   .sidebar { grid-template-columns: 1fr 1fr; align-items: start; gap: 13px; }
 }
-@media (max-width: 505px) {
+@media (max-width: 600px) {
   .top-inner { height: auto; min-height: 63px; flex-wrap: wrap; padding-block: 8px; }
-  .top-actions { flex: 1 1 100%; justify-content: flex-end; }
+  .top-actions { flex: 1 1 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .top-actions .guide { margin-right: auto; }
+}
+@media (max-width: 505px) {
   .intro { flex-wrap: wrap; gap: 5px; }
-  .intro-actions { flex-wrap: wrap; flex-shrink: 1; }
-  .guide { min-height: 40px; padding-left: 0; }
-  .reading-switch { min-height: 40px; }
+  .intro-actions { width: 100%; flex-wrap: wrap; flex-shrink: 1; gap: 6px; }
+  .guide { min-height: 42px; padding-inline: 0 5px; gap: 5px; font-size: .86rem; }
+  .reading-switch { min-height: 42px; padding-inline: 12px; }
   .sidebar { grid-template-columns: 1fr; }
   .mission { order: 1; min-height: 155px; }
   .reading-top { margin-bottom: 13px; }
@@ -378,6 +382,9 @@ dialog::backdrop { background: #25173e78; }
   .top-actions { gap: 6px; }
   .stars { min-width: 43px; gap: 4px; padding-inline: 5px; }
   .top-action { padding-inline: 8px; font-size: .79rem; }
+  .guide { font-size: .79rem; gap: 3px; }
+  .guide .sound-icon { min-width: 20px; }
+  .reading-switch { padding-inline: 8px; font-size: .9rem; }
   .exercise-actions .action { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

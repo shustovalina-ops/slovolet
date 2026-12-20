@@ -159,6 +159,7 @@
   }
 
   async function playFarewell() {
+    window.slovoletBuilder.stopAudio();
     stopAudio();
     const attempt = playback;
     const status = document.getElementById('launch-status');

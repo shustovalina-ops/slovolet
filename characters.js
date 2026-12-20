@@ -49,4 +49,11 @@
     const [name, suit, accent, headgear, badge, gear, tone = skin] = entry;
     return { id: `${group}-${index + 1}`, group, name, suit, accent, headgear, badge, gear, tone, background };
   }));
+  window.slovoletBonusCharacters = [
+    { id: 'bonus-robot', name: 'Робот Квант', suit: '#617e99', accent: '#50f4f3', tone: '#c2d9ed', background: '#e1f9ff', headgear: 'robot', badge: '◎', gear: 'scanner', price: 80 },
+    { id: 'bonus-cat', name: 'Космокот Марс', suit: '#e77b35', accent: '#ffe393', tone: '#f9c47a', background: '#ffecdc', headgear: 'cat', badge: '✦', gear: 'jet', price: 120 },
+    { id: 'bonus-dragon', name: 'Лунный дракон', suit: '#754bce', accent: '#b6ff9a', tone: '#b8e798', background: '#e3f9e2', headgear: 'dragon', badge: '✷', gear: 'orb', price: 160 },
+    { id: 'bonus-time', name: 'Хранитель времени', suit: '#22355a', accent: '#8cdeff', tone: '#e8c695', background: '#e8e7fc', headgear: 'time', badge: '⌛', gear: 'orb', price: 220 },
+    { id: 'bonus-gold', name: 'Золотой капитан', suit: '#bd861b', accent: '#fff28a', tone: '#ffd88a', background: '#fff1bc', headgear: 'gold', badge: '★', gear: 'shield', price: 300 },
+  ];
 })();

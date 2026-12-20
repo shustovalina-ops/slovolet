@@ -3,8 +3,10 @@
 (() => {
   const { element, action, show, load, save } = window.slovoletUI;
   const characters = window.slovoletCharacters;
+  const bonus = window.slovoletBonusCharacters;
+  const wallet = window.slovoletStars;
   const labels = window.slovoletCrewGroups;
-  const passages = window.slovoletReadingCards;
+  const passages = window.slovoletReadingCards.filter((card) => (card.level ?? 1) === 1);
   const storageKey = 'slovolet.course.v1';
   const previous = load(storageKey);
   const owned = characters.filter(({ id }) => Array.isArray(previous.owned) && previous.owned.includes(id)).map(({ id }) => id);
@@ -22,7 +24,7 @@
   let playback = 0;
 
   function portrait(character) {
-    const figure = element('div', `minifig head-${character.headgear} gear-${character.gear}`);
+    const figure = element('div', `minifig head-${character.headgear} gear-${character.gear}${character.price ? ' bonus-fig' : ''}`);
     figure.setAttribute('aria-hidden', 'true');
     for (const [name, color] of Object.entries({ suit: character.suit, accent: character.accent, skin: character.tone, sky: character.background })) {
       figure.style.setProperty(`--${name}`, color);
@@ -30,6 +32,7 @@
     figure.append(element('i', 'fig-shadow'), element('i', 'fig-leg fig-leg-left'), element('i', 'fig-leg fig-leg-right'),
       element('i', 'fig-arm fig-arm-left'), element('i', 'fig-arm fig-arm-right'), element('i', 'fig-body', character.badge),
       element('i', 'fig-head'), element('i', 'fig-top'), element('i', 'fig-gear'));
+    if (character.price) figure.prepend(element('i', 'fig-special'));
     return figure;
   }
 
@@ -50,7 +53,6 @@
   }
 
   function start() {
-    if (crewComplete()) return;
     const index = progress.completed;
     progress.reward = null;
     progress.run = {
@@ -70,7 +72,7 @@
     const update = () => { if (progress.run === run) store(); };
     if (run.index === run.cards.length) {
       window.slovoletReading.open({
-        attempt: run.attempt, total, update,
+        attempt: run.attempt, total, update, number: run.number,
         finish() { if (progress.run === run) finish(run); },
       });
     } else {
@@ -139,7 +141,7 @@
     } else {
       controls.append(action('Запустить ракету', 'launch'));
     }
-    controls.append(action('Команда', 'crew', 'secondary'));
+    controls.append(action('Продолжить тренировки', 'next-course', 'secondary'), action('Команда', 'crew', 'secondary'));
     card.append(controls);
     coursePanel.replaceChildren(card);
     controls.querySelector('button').focus();
@@ -172,10 +174,34 @@
     playFarewell();
   }
 
-  function openCrew() {
+  function openCrew(shop = false) {
     show('crew', 'Команда полёта');
     const total = characters.filter(({ id }) => progress.owned.includes(id)).length;
-    crewPanel.replaceChildren(element('p', 'crew-total', `${total} из ${characters.length} в команде`));
+    const purchased = bonus.filter(({ id }) => wallet.owns(id)).length;
+    crewPanel.replaceChildren(element('p', 'crew-total', `${total + purchased} из ${characters.length + bonus.length} в команде`));
+    const shopSection = element('section', 'crew-group star-shop');
+    shopSection.id = 'star-shop';
+    const shopHeader = element('div', 'crew-heading');
+    shopHeader.append(element('h2', '', 'Звёздный отряд'), element('span', 'counter', `${purchased} из ${bonus.length}`));
+    shopSection.append(shopHeader, element('p', 'shop-balance', `Твои звёзды: ${wallet.balance()} / ${wallet.maximum} ★`));
+    const shopGrid = element('ul', 'crew-grid shop-grid');
+    for (const character of bonus) {
+      const unlocked = wallet.owns(character.id);
+      const card = element('li', `crew-card shop-card${unlocked ? ' unlocked' : ''}`);
+      card.dataset.character = character.id;
+      card.append(portrait(character), element('strong', '', character.name));
+      if (unlocked) card.append(element('span', 'shop-owned', '✓ В команде'));
+      else {
+        const purchase = action(`${character.price} ★`, 'buy-character', 'primary');
+        purchase.dataset.character = character.id;
+        purchase.disabled = wallet.balance() < character.price;
+        purchase.setAttribute('aria-label', `Получить ${character.name} за ${character.price} звёзд`);
+        card.append(purchase);
+      }
+      shopGrid.append(card);
+    }
+    shopSection.append(shopGrid);
+    if (shop) crewPanel.append(shopSection);
     for (const [tier, label] of Object.entries(labels)) {
       const group = characters.filter(({ group }) => group === tier);
       const owned = group.filter(({ id }) => progress.owned.includes(id)).length;
@@ -203,6 +229,7 @@
       finale.append(mystery(), element('p', 'course-result', 'Откроется после сбора всей команды.'));
     }
     crewPanel.append(finale);
+    if (!shop) crewPanel.append(shopSection);
     const heading = crewPanel.querySelector('h2');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
@@ -216,7 +243,12 @@
     else if (command === 'farewell') playFarewell();
   });
   crewPanel.addEventListener('click', (event) => {
-    if (event.target.closest('button')?.dataset.action !== 'crew-rocket') return;
+    const pressed = event.target.closest('button');
+    if (pressed?.dataset.action === 'buy-character') {
+      if (wallet.buy(pressed.dataset.character)) openCrew(true);
+      return;
+    }
+    if (pressed?.dataset.action !== 'crew-rocket') return;
     if (progress.launched) renderLaunch();
     else launch();
   });

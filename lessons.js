@@ -146,8 +146,27 @@ window.slovoletContent = {
     return parts.map((answer, index) => ({ id: `build-word-${number + 1}-${index + 1}`, type: 'copy', template, answer }));
   });
   const phraseCards = phrases.cards.filter((card) => card.template === 'phrase');
+  // Every combination in each bank forms a grammatical, meaningful sentence.
+  const phraseBanks = [
+    [['Лена', 'Петя', 'Соня'], ['читает', 'листает'], ['книгу', 'журнал', 'газету']],
+    [['Вера', 'Миша', 'Оля'], ['рисует', 'раскрашивает'], ['ракету', 'машину', 'корабль']],
+    [['Дима', 'Таня', 'Саша'], ['кормит', 'гладит'], ['кота', 'щенка', 'кролика']],
+    [['Бабушка', 'Дедушка', 'Мама'], ['режет', 'моет'], ['яблоко', 'грушу', 'морковь']],
+    [['Робот', 'Лёша', 'Нина'], ['строит', 'мастерит'], ['домик', 'башню', 'мост']],
+    [['Космонавт', 'Пилот', 'Робот'], ['видит', 'изучает'], ['планету', 'комету', 'Луну']],
+  ];
+  const freshPhrases = phraseBanks.flatMap((bank, index) => {
+    const template = `phrase-bank-${index + 1}`;
+    templates[template] = { join: ' ', groups: bank.map((tiles, group) => ({ name: ['Кто?', 'Что делает?', 'Что?'][group], tiles })) };
+    const combinations = bank[0].flatMap((subject) => bank[1].flatMap((verb) => bank[2].map((object) => [subject, verb, object])));
+    return combinations.map((answer, turn) => ({
+      id: `phrase-bank-${index + 1}-card-${turn + 1}`, template, answer,
+      type: ['copy', 'listen', 'copy', 'read'][turn % 4],
+      ...(turn % 4 === 3 ? { check: true } : {}),
+    }));
+  });
   // Keep the original route cards in place for learners returning mid-stage.
-  phrases.cards.push(...newWords);
+  phrases.cards.push(...newWords, ...freshPhrases);
   const hearing = {
     id: 'hearing', name: 'Распознавание на слух', icon: '♫', template: 'syllable', cards: [],
   };
@@ -173,7 +192,7 @@ window.slovoletContent = {
       choose(position, position.cards.filter((card) => card.type === 'change')),
       choose(shortWords, shortWords.cards.filter((card) => card.type === 'copy' || card.type === 'change')),
       choose(phrases, longWords[index % 3], Math.floor(index / 3)),
-      choose(phrases, phraseCards.filter((card) => card.type === 'copy' || card.type === 'listen')),
+      choose(phrases, [...phraseCards, ...freshPhrases].filter((card) => card.type === 'copy' || card.type === 'listen')),
       ...['Слоги', 'Слова', 'Фразы'].map((group) => choose(hearing, hearing.cards.filter((card) => card.group === group))),
     ];
   };

@@ -4,13 +4,17 @@
   const { element, action, button, show, load, save } = window.slovoletUI;
   const passages = window.slovoletReadingCards;
   const byId = new Map(passages.map((card) => [card.id, card]));
+  const wallet = window.slovoletStars;
   const storageKey = 'slovolet.reading.v1';
   const previous = load(storageKey);
   const progress = {
     seen: previous.seen ?? {},
     practice: byId.has(previous.practice?.id) ? previous.practice : null,
     practiceResults: previous.practiceResults ?? {},
+    level: [1, 2, 3].includes(previous.level) ? previous.level : 1,
+    practiceByLevel: previous.practiceByLevel ?? {},
   };
+  if (progress.practice) progress.practiceByLevel[progress.level] = progress.practice;
   const counter = document.getElementById('reading-counter');
   const stage = document.getElementById('reading-stage');
   const status = document.getElementById('reading-status');
@@ -45,14 +49,16 @@
     return passage;
   }
 
-  function newPractice() {
+  function newPractice(level = progress.level) {
     const last = progress.practice?.id;
-    const ranked = passages.filter((card) => card.id !== last).map((card) => ({
+    const pool = passages.filter((card) => (card.level ?? 1) === level);
+    const ranked = pool.filter((card) => card.id !== last).map((card) => ({
       id: card.id, seen: progress.seen[card.id] ?? 0, tie: Math.random(),
     })).sort((a, b) => a.seen - b.seen || a.tie - b.tie);
-    const id = Object.keys(progress.seen).length ? ranked[0].id : passages[0].id;
-    progress.practice = { id, phase: 'read', answer: null };
+    const id = pool.some((card) => progress.seen[card.id]) ? ranked[0]?.id ?? pool[0].id : pool[0].id;
     progress.seen[id] = (progress.seen[id] ?? 0) + 1;
+    progress.practice = { id, phase: 'read', answer: null, token: `reading:${id}:${progress.seen[id]}` };
+    progress.practiceByLevel[level] = progress.practice;
     save(storageKey, progress);
   }
 
@@ -61,7 +67,21 @@
   function render(focus) {
     const attempt = current();
     const card = byId.get(attempt.id);
-    stage.replaceChildren(renderBlocks(card.text));
+    stage.replaceChildren();
+    if (!exam) {
+      const levels = element('div', 'reading-levels');
+      levels.setAttribute('role', 'group');
+      levels.setAttribute('aria-label', 'Уровень чтения');
+      for (const level of [1, 2, 3]) {
+        const choice = button(`Уровень ${level}`, 'level');
+        choice.dataset.level = level;
+        choice.setAttribute('aria-pressed', String(level === progress.level));
+        choice.append(element('small', '', `+${wallet.readingReward(level)} ★`));
+        levels.append(choice);
+      }
+      stage.append(levels);
+    }
+    stage.append(renderBlocks(card.text));
     counter.textContent = exam ? `${exam.total} из ${exam.total}` : '';
     counter.parentElement.hidden = !exam;
     if (attempt.phase === 'read') {
@@ -95,7 +115,7 @@
       section.append(head, options);
       if (answered) {
         const correct = attempt.answer === card.correct;
-        const feedback = element('p', `reading-feedback${correct ? ' is-correct' : ''}`, correct ? 'Верно!' : `Ответ: ${card.options[card.correct]}.`);
+        const feedback = element('p', `reading-feedback${correct ? ' is-correct' : ''}`, correct ? `Верно!${attempt.awarded ? ` +${attempt.awarded} ★` : ''}` : `Ответ: ${card.options[card.correct]}.`);
         const row = element('div', 'reading-controls');
         row.append(action(exam ? 'Получить персонажа' : 'Новый отрывок', 'next'));
         section.append(feedback, row);
@@ -146,6 +166,18 @@
     const attempt = current();
     const card = byId.get(attempt.id);
     switch (pressed.dataset.action) {
+      case 'level': {
+        if (exam) return;
+        const level = Number(pressed.dataset.level);
+        if (level === progress.level || ![1, 2, 3].includes(level)) return;
+        stop();
+        progress.level = level;
+        progress.practice = progress.practiceByLevel[level] ?? null;
+        if (!byId.has(progress.practice?.id)) newPractice(level);
+        else save(storageKey, progress);
+        render('.reading-passage');
+        break;
+      }
       case 'question':
         attempt.phase = 'question';
         if (exam) exam.update();
@@ -160,6 +192,8 @@
         attempt.answer = Number(pressed.dataset.answer);
         attempt.phase = 'answered';
         const correct = attempt.answer === card.correct;
+        const token = exam ? `lesson:${exam.number}:reading` : attempt.token ?? `reading:${card.id}:${progress.seen[card.id] ?? 1}`;
+        attempt.awarded = correct ? wallet.earn(token, wallet.readingReward(card.level ?? 1)) : 0;
         if (exam) exam.update();
         else {
           progress.practiceResults[card.id] ??= correct;

@@ -7,20 +7,21 @@
   <meta name="description" content="Словолёт: собери слова на слух, прочитай текст по слогам и собери команду полёта.">
   <title>Словолёт · Тренажёр чтения</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./style.css?v=6">
-  <script src="./lessons.js?v=6" defer></script>
-  <script src="./reading-content.js?v=6" defer></script>
-  <script src="./characters.js?v=6" defer></script>
-  <script src="./app.js?v=6" defer></script>
-  <script src="./reading.js?v=6" defer></script>
-  <script src="./course.js?v=6" defer></script>
+  <link rel="stylesheet" href="./style.css?v=7">
+  <script src="./lessons.js?v=7" defer></script>
+  <script src="./reading-content.js?v=7" defer></script>
+  <script src="./characters.js?v=7" defer></script>
+  <script src="./stars.js?v=7" defer></script>
+  <script src="./app.js?v=7" defer></script>
+  <script src="./reading.js?v=7" defer></script>
+  <script src="./course.js?v=7" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><span>Словолёт</span></div>
       <div class="top-actions">
-        <div class="stars" id="stars" aria-label="Звёзд собрано: 0"><span aria-hidden="true">★</span><strong id="star-count">0</strong></div>
+        <button class="stars" id="stars" type="button" aria-label="Обмен звёзд" title="Обменять звёзды на персонажей"><span aria-hidden="true">★</span><strong id="star-count">0 / 1000</strong></button>
         <button id="open-crew" class="top-action" type="button">Команда</button>
         <button id="open-reset" class="top-action" type="button" aria-label="Сбросить прогресс">Сброс</button>
       </div>

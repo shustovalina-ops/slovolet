@@ -22,7 +22,6 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Play is still available for this visit. */ }
   }
 
-  const legacy = load('slovolet.progress.v1');
   const saved = load(storageKey);
   const previousOrder = ['syllables', 'words', 'phrases', 'position'];
   const storedStage = saved.stage ?? previousOrder[saved.lesson];
@@ -30,8 +29,9 @@
     stage: byId.has(storedStage) ? storedStage : 'syllables',
     positions: saved.positions ?? {},
     results: saved.results ?? {},
+    cycles: saved.cycles ?? {},
   };
-  const legacyStars = Object.keys(legacy.results ?? {}).length;
+  const wallet = window.slovoletStars;
   let course = null;
   let round = newRound();
   let playing = '';
@@ -102,19 +102,19 @@
     const card = currentCard();
     const maximum = course?.total ?? active.cards.length;
     const index = course?.index ?? lessonPosition(active);
-    const done = course ? index + Number(round.success) : active.cards.filter((item) => state.results[item.id]).length;
-    const total = legacyStars + Object.keys(state.results).length;
-    $('star-count').textContent = total;
-    $('stars').setAttribute('aria-label', `Звёзд собрано: ${total}`);
+    const done = course || state.cycles[active.id] ? Math.min(maximum, index + Number(round.success)) : active.cards.filter((item) => state.results[item.id]).length;
+    wallet.render();
     $('lesson-tag').textContent = card?.group ? `${active.name} · ${card.group}` : active.name;
     $('counter').textContent = `${Math.min(index + 1, maximum)} из ${maximum}`;
     const meter = $('meter');
     meter.setAttribute('aria-valuenow', done);
     meter.setAttribute('aria-valuemax', maximum);
-    meter.replaceChildren(...Array.from({ length: maximum }, (_, number) => {
+    const segments = Math.min(maximum, 30);
+    meter.replaceChildren(...Array.from({ length: segments }, (_, number) => {
       const segment = element('span');
-      segment.classList.toggle('is-complete', course ? number < done : Boolean(state.results[active.cards[number].id]));
-      segment.classList.toggle('is-current', index === number);
+      const end = Math.ceil((number + 1) * maximum / segments);
+      segment.classList.toggle('is-complete', end <= done);
+      segment.classList.toggle('is-current', Math.floor(index * segments / maximum) === number);
       return segment;
     }));
 
@@ -127,7 +127,7 @@
       const icon = element('span', 'route-token', lesson.icon);
       icon.setAttribute('aria-hidden', 'true');
       const label = element('span');
-      label.append(element('strong', '', lesson.name), element('small', '', `${completed} из ${lesson.cards.length} карточек`));
+      label.append(element('strong', '', lesson.name), element('small', '', `${completed} из ${lesson.cards.length} · +${wallet.rewards[lesson.id]} ★`));
       const complete = completed === lesson.cards.length;
       const marker = element('span', complete ? 'route-indicator is-done' : 'route-indicator', complete ? '✓' : selected ? '●' : '');
       marker.setAttribute('aria-hidden', 'true');
@@ -308,7 +308,10 @@
     stopAudio();
     course = null;
     state.stage = id;
-    if (replay) state.positions[id] = 0;
+    if (replay) {
+      state.positions[id] = 0;
+      state.cycles[id] = (state.cycles[id] ?? 0) + 1;
+    }
     round = newRound();
     save(storageKey, state);
     show('builder', 'Собери и прочитай');
@@ -329,15 +332,18 @@
 
   function award(result) {
     const card = currentCard();
+    if (round.success) return;
+    const stage = currentLesson().id;
+    // The initial cycle preserves previously earned cards on migration. New cycles pay again.
+    const cycle = state.cycles[stage] ?? 0;
+    const token = course ? `lesson:${course.number}:${course.index}` : `practice:${stage}:${cycle}:${card.id}`;
+    const awarded = wallet.earn(token, wallet.rewards[stage]);
     if (!state.results[card.id]) {
       state.results[card.id] = { result, source: card.type === 'read' ? 'self' : 'build' };
       save(storageKey, state);
-      const stars = $('stars');
-      stars.classList.remove('bump');
-      requestAnimationFrame(() => requestAnimationFrame(() => stars.classList.add('bump')));
     }
     round.success = true;
-    round.message = card.title === 'Поменяй гласную' ? 'Послушай, как теперь звучит первая согласная.' : 'Получилось!';
+    round.message = awarded ? `Получилось! +${awarded} ★` : 'Получилось!';
     remember();
     renderProgress();
     renderExercise('next');
@@ -401,6 +407,7 @@
   $('open-reading').addEventListener('click', () => window.slovoletReading.open());
   $('open-course').addEventListener('click', () => window.slovoletCourse.open());
   $('open-crew').addEventListener('click', () => window.slovoletCourse.openCrew());
+  $('stars').addEventListener('click', () => window.slovoletCourse.openCrew(true));
   $('play-guide').addEventListener('click', () => playClip('guide', 'guide'));
   const dialog = $('reset-dialog');
   $('open-reset').addEventListener('click', () => {
@@ -411,7 +418,7 @@
   });
   $('confirm-reset').addEventListener('click', () => {
     try {
-      for (const key of ['slovolet.progress.v1', storageKey, 'slovolet.reading.v1', 'slovolet.course.v1']) localStorage.removeItem(key);
+      for (const key of ['slovolet.progress.v1', storageKey, 'slovolet.reading.v1', 'slovolet.course.v1', wallet.key]) localStorage.removeItem(key);
     } catch { /* Storage can be unavailable. */ }
     location.reload();
   });

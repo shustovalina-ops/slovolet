@@ -226,7 +226,7 @@
     if (crewComplete()) {
       finale.append(rocket('crew-rocket'), action(progress.launched ? 'Напутствие' : 'Запустить ракету', 'crew-rocket', 'secondary'));
     } else {
-      finale.append(mystery(), element('p', 'course-result', 'Откроется после сбора всей команды.'));
+      finale.append(mystery(), element('p', 'course-result', 'Откроется после 35 уроков.'));
     }
     crewPanel.append(finale);
     if (!shop) crewPanel.append(shopSection);

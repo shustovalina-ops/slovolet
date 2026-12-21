@@ -344,7 +344,7 @@
     };
     sample.onended = () => finish(false);
     sample.onerror = () => finish(true);
-    sample.src = window.slovoletOfflineAudio?.[id] ?? `./assets/silero/${id}.mp3`;
+    sample.src = window.slovoletOfflineAudio?.[id] ?? `./assets/silero/${id}.mp3${guide ? '?v=10' : ''}`;
     try { await sample.play(); } catch { finish(true); }
   }
 
